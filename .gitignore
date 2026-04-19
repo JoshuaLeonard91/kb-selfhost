@@ -4,11 +4,6 @@
 /node_modules
 /.pnp
 .pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
 
 # testing
 /coverage
@@ -22,7 +17,6 @@
 
 # misc
 .DS_Store
-*.pem
 
 # debug
 npm-debug.log*
@@ -36,10 +30,9 @@ yarn-error.log*
 .env.*.local
 !.env.example
 
-# security logs
+# logs
 /logs
 *.log
-
 
 # security - never commit these
 *.key
@@ -47,30 +40,12 @@ yarn-error.log*
 *.cert
 secrets.json
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 
-# playwright
-.playwright-mcp/
-
-# documentation (local only)
-/docs/
-/security-audit/
-client\ setup.md
-user\ stories\ -\ user\ stories\ (specific).pdf
-
+# prisma generated client
 /src/generated/prisma
-
-# Local scripts (Hygraph management, debugging, etc.)
-/scripts/
-
-nul
-.claude/settings.local.json
-error.txt
 
 # sqlite database
 *.db
@@ -78,3 +53,9 @@ error.txt
 *.sqlite
 *.sqlite3
 /data/
+
+# local editor/claude state
+.claude/settings.local.json
+
+# local user reference docs
+User stories*.pdf
