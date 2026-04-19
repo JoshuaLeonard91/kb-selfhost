@@ -68,15 +68,13 @@ user\ stories\ -\ user\ stories\ (specific).pdf
 # Local scripts (Hygraph management, debugging, etc.)
 /scripts/
 
-# Prisma local files
-prisma/seed-donuts.ts
-prisma/reset-donuts-color.ts
-prisma/migrations/20260202_remove_zendesk/migration.sql
-prisma/schema.prisma
 nul
-TESTING_CLAIM_FEATURE.md
-CLIENT_SETUP.md
 .claude/settings.local.json
 error.txt
-navbar-dark-theme.png
-navbar-oceanic-theme.png
+
+# sqlite database
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+/data/
