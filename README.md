@@ -100,7 +100,7 @@ DISCORD_OWNER_ID=<your Discord user ID>
 
 ### Integrations (configured via dashboard)
 
-Jira Service Desk is connected from `/dashboard/integrations` using its OAuth flow — no env vars required. Hygraph can be configured from the same page, or via the optional `HYGRAPH_*` env vars in `.env.example` as a fallback (dashboard values take precedence).
+Jira Service Desk and Hygraph are both configured from `/dashboard/integrations` — paste your Jira email + API token + cloud domain, pick a service desk and request type, and save. Both can optionally fall back to `JIRA_*` / `HYGRAPH_*` env vars in `.env.example`; dashboard values always take precedence.
 
 All dashboard-stored credentials are AES-256-GCM encrypted in SQLite before hitting disk.
 
