@@ -89,7 +89,6 @@ const NAV_ITEMS = [
   { href: '/dashboard/integrations', label: 'Integrations', icon: IntegrationsIcon },
   { href: '/dashboard/settings', label: 'Appearance', icon: AppearanceIcon },
   { href: '/dashboard/ticket-form', label: 'Ticket Form', icon: TicketFormIcon },
-  { href: '/dashboard/billing', label: 'Billing', icon: BillingIcon },
 ];
 
 // ==========================================
@@ -98,7 +97,7 @@ const NAV_ITEMS = [
 
 function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
   const pathname = usePathname();
-  const { user, tenant, isLoading } = useDashboard();
+  const { user, isLoading } = useDashboard();
 
   const handleLogout = useCallback(async () => {
     try {
@@ -124,20 +123,13 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
     window.location.href = '/';
   }, []);
 
-  const portalUrl = tenant ? `https://${tenant.slug}.helpportal.app` : null;
-
   return (
     <div className="flex flex-col h-full">
-      {/* Top: Brand + Tenant URL */}
+      {/* Top: Brand */}
       <div className="p-4 pb-2">
         <Link href="/" className="text-lg font-bold text-[var(--text-primary)] hover:opacity-80 transition-opacity">
           HelpPortal
         </Link>
-        {tenant && (
-          <p className="mt-1 text-xs text-[var(--text-muted)] font-mono truncate">
-            {tenant.slug}.helpportal.app
-          </p>
-        )}
       </div>
 
       {/* Nav Items */}
@@ -165,21 +157,8 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
         })}
       </nav>
 
-      {/* Bottom: Portal Link + User */}
+      {/* Bottom: User */}
       <div className="p-3 space-y-2 border-t border-white/[0.06]">
-        {/* Open Portal */}
-        {portalUrl && (
-          <a
-            href={portalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-all"
-          >
-            <ExternalLinkIcon />
-            Open Portal
-          </a>
-        )}
-
         {/* User */}
         {!isLoading && user && (
           <div className="flex items-center gap-3 px-3 py-2">

@@ -8,7 +8,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, requireTenantOwner, requireSubscribedTenantOwner, securityHeaders } from '@/lib/api/auth';
-import { hasActiveAccess } from '@/lib/subscription/helpers';
 import { prisma } from '@/lib/db/client';
 import { encryptToString } from '@/lib/security/crypto';
 import { getTenantFromRequest } from '@/lib/tenant/resolver';
@@ -25,7 +24,6 @@ export async function GET() {
     const user = await prisma.user.findUnique({
       where: { id: session.id },
       include: {
-        subscription: true,
         tenants: {
           include: { discordBotConfig: true },
         },
@@ -39,7 +37,7 @@ export async function GET() {
       );
     }
 
-    const isActive = hasActiveAccess(user.subscription);
+    const isActive = true;
 
     if (user.tenants.length === 0) {
       return NextResponse.json(

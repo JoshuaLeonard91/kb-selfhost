@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useTenant } from '@/lib/tenant/context';
 import { LoginButton } from '../auth/LoginButton';
 import { UserMenu } from './UserMenu';
-import { List, X, Phone, House, CurrencyDollar, PaperPlaneTilt } from '@phosphor-icons/react';
+import { List, X, Phone, House, PaperPlaneTilt } from '@phosphor-icons/react';
 import { getIcon } from '@/lib/icons';
 import { useState, useMemo } from 'react';
 import type { HeaderSettings, NavLink } from '@/lib/cms';
@@ -17,10 +17,9 @@ interface NavbarProps {
   navLinks: NavLink[];
   hasContactPage: boolean;
   hasLandingPage: boolean;
-  hasPricingPage: boolean;
 }
 
-export function Navbar({ settings, navLinks, hasContactPage, hasLandingPage, hasPricingPage }: NavbarProps) {
+export function Navbar({ settings, navLinks, hasContactPage, hasLandingPage }: NavbarProps) {
   const pathname = usePathname();
   const { user, isLoading } = useAuth();
   const tenant = useTenant();
@@ -38,7 +37,6 @@ export function Navbar({ settings, navLinks, hasContactPage, hasLandingPage, has
     return navLinks
       .filter((link) => {
         if (link.url === '/support/contact' || link.url === '/contact') return false;
-        if (link.url === '/pricing' || link.url === '/support/pricing') return false;
         if (link.url === '/support/ticket' || link.url === '/ticket') return false;
         return true;
       })
@@ -94,19 +92,6 @@ export function Navbar({ settings, navLinks, hasContactPage, hasLandingPage, has
                 </Link>
               );
             })}
-            {hasPricingPage && (
-              <Link
-                href="/support/pricing"
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
-                  pathname === '/pricing' || pathname === '/support/pricing'
-                    ? 'bg-[var(--accent-primary)]/10 text-[var(--accent-primary)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]'
-                }`}
-              >
-                <CurrencyDollar size={18} weight="duotone" />
-                Pricing
-              </Link>
-            )}
             {hasContactPage && (
               <Link
                 href="/support/contact"
@@ -183,20 +168,6 @@ export function Navbar({ settings, navLinks, hasContactPage, hasLandingPage, has
                 </Link>
               );
             })}
-            {hasPricingPage && (
-              <Link
-                href="/support/pricing"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                  pathname === '/pricing' || pathname === '/support/pricing'
-                    ? 'bg-[var(--accent-primary)]/10 text-[var(--accent-primary)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]'
-                }`}
-              >
-                <CurrencyDollar size={20} weight="duotone" />
-                Pricing
-              </Link>
-            )}
             {hasContactPage && (
               <Link
                 href="/support/contact"

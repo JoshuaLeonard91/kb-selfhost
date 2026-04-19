@@ -2,9 +2,6 @@
 
 /**
  * Main Domain Header
- *
- * Shared header for main domain marketing pages (landing, pricing, contact, signup).
- * Shows "Dashboard" for logged-in users, "Get Started" for others.
  */
 
 import Link from 'next/link';
@@ -21,14 +18,11 @@ export function MainHeader({ siteName }: MainHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
-  const [hasDashboard, setHasDashboard] = useState(false);
-  const [subLoading, setSubLoading] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Close menu when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -39,7 +33,6 @@ export function MainHeader({ siteName }: MainHeaderProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Handle logout
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
@@ -60,7 +53,6 @@ export function MainHeader({ siteName }: MainHeaderProps) {
         return;
       }
       if (!logoutRes.ok) throw new Error('Logout request failed');
-      setHasDashboard(false);
       setShowUserMenu(false);
       router.refresh();
     } catch {
@@ -70,58 +62,19 @@ export function MainHeader({ siteName }: MainHeaderProps) {
     }
   };
 
-  // Fetch subscription status only when user is authenticated
-  useEffect(() => {
-    if (authLoading || !user) {
-      setHasDashboard(false);
-      return;
-    }
-
-    let cancelled = false;
-    setSubLoading(true);
-
-    async function checkSubscription() {
-      try {
-        const subRes = await fetch('/api/stripe/subscription', {
-          cache: 'no-store',
-        });
-        const subData = await subRes.json();
-        if (!cancelled) {
-          setHasDashboard(subData.success && subData.nextStep === 'dashboard');
-        }
-      } catch {
-        if (!cancelled) setHasDashboard(false);
-      } finally {
-        if (!cancelled) setSubLoading(false);
-      }
-    }
-
-    checkSubscription();
-    return () => { cancelled = true; };
-  }, [authLoading, user]);
-
-  const isLoading = authLoading || (!!user && subLoading);
-
-  // Don't show buttons on certain pages
   const isSignupPage = pathname === '/signup';
   const isOnboardingPage = pathname === '/onboarding';
   const isDashboardPage = pathname.startsWith('/dashboard');
 
-  // Determine what to show in the action area
   const renderActionButton = () => {
-    // Hide on signup/onboarding/dashboard pages
     if (isSignupPage || isOnboardingPage || isDashboardPage) {
       return null;
     }
 
-    // Loading state - show placeholder
-    if (isLoading) {
-      return (
-        <div className="w-[118px] h-[38px] bg-white/5 rounded-lg animate-pulse" />
-      );
+    if (authLoading) {
+      return <div className="w-[118px] h-[38px] bg-white/5 rounded-lg animate-pulse" />;
     }
 
-    // Logged in - show user menu
     if (user) {
       return (
         <div className="relative" ref={menuRef}>
@@ -130,11 +83,7 @@ export function MainHeader({ siteName }: MainHeaderProps) {
             className="flex items-center gap-2 px-3 h-[38px] bg-white/5 hover:bg-white/10 rounded-lg font-medium transition text-white"
           >
             {user.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt=""
-                className="w-6 h-6 rounded-full"
-              />
+              <img src={user.avatarUrl} alt="" className="w-6 h-6 rounded-full" />
             ) : (
               <div className="w-6 h-6 rounded-full bg-indigo-600 flex items-center justify-center text-xs">
                 {user.displayName?.charAt(0).toUpperCase() || 'U'}
@@ -169,13 +118,12 @@ export function MainHeader({ siteName }: MainHeaderProps) {
       );
     }
 
-    // Not logged in - go directly to Discord OAuth
     return (
       <Link
         href="/api/auth/discord?callbackUrl=/dashboard"
         className="flex items-center justify-center w-[118px] h-[38px] bg-indigo-600 hover:bg-indigo-500 rounded-lg font-medium transition !text-white"
       >
-        Get Started
+        Sign In
       </Link>
     );
   };
@@ -187,24 +135,11 @@ export function MainHeader({ siteName }: MainHeaderProps) {
           {siteName}
         </Link>
 
-        {/* Desktop nav */}
         <div className="hidden md:flex items-center gap-6">
-          <Link
-            href="/pricing"
-            className={`transition ${
-              pathname === '/pricing'
-                ? 'text-white'
-                : 'text-white/80 hover:text-white'
-            }`}
-          >
-            Pricing
-          </Link>
           <Link
             href="/support"
             className={`transition ${
-              pathname.startsWith('/support')
-                ? 'text-white'
-                : 'text-white/80 hover:text-white'
+              pathname.startsWith('/support') ? 'text-white' : 'text-white/80 hover:text-white'
             }`}
           >
             Support
@@ -212,9 +147,7 @@ export function MainHeader({ siteName }: MainHeaderProps) {
           <Link
             href="/contact"
             className={`transition ${
-              pathname === '/contact'
-                ? 'text-white'
-                : 'text-white/80 hover:text-white'
+              pathname === '/contact' ? 'text-white' : 'text-white/80 hover:text-white'
             }`}
           >
             Contact
@@ -224,7 +157,6 @@ export function MainHeader({ siteName }: MainHeaderProps) {
           </div>
         </div>
 
-        {/* Mobile: action button + hamburger */}
         <div className="flex md:hidden items-center gap-3">
           {renderActionButton()}
           <button
@@ -237,21 +169,9 @@ export function MainHeader({ siteName }: MainHeaderProps) {
         </div>
       </nav>
 
-      {/* Mobile dropdown menu */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-white/10 bg-[#0a0a0f]/95 backdrop-blur-sm animate-slide-down">
           <div className="flex flex-col gap-1 px-4 py-3">
-            <Link
-              href="/pricing"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3 py-2.5 rounded-lg transition ${
-                pathname === '/pricing'
-                  ? 'text-white bg-white/10'
-                  : 'text-white/70 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              Pricing
-            </Link>
             <Link
               href="/support"
               onClick={() => setMobileMenuOpen(false)}

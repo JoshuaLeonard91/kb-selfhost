@@ -18,9 +18,6 @@ export function MainFooter({ siteName }: MainFooterProps) {
           &copy; {new Date().getFullYear()} {siteName}. All rights reserved.
         </p>
         <div className="flex items-center gap-6 text-sm">
-          <Link href="/pricing" className="text-white/40 hover:text-white/60 transition">
-            Pricing
-          </Link>
           <Link href="/contact" className="text-white/40 hover:text-white/60 transition">
             Contact
           </Link>

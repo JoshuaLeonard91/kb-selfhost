@@ -9,7 +9,6 @@ import { isAuthenticated, getSession } from '@/lib/auth';
 import { validateCsrfRequest } from '@/lib/security/csrf';
 import { getTenantFromRequest } from '@/lib/tenant/resolver';
 import { prisma } from '@/lib/db/client';
-import { hasActiveAccess } from '@/lib/subscription/helpers';
 import type { SessionUser } from '@/types';
 import type { Tenant } from '@/generated/prisma';
 
@@ -89,25 +88,7 @@ export async function requireTenantOwner(request?: NextRequest): Promise<TenantA
 }
 
 /**
- * Validate authentication + tenant ownership + active subscription.
- *
- * Use for routes that should only be accessible to paying subscribers
- * (e.g. integrations, settings).
+ * Alias kept so routes previously requiring a paid subscription keep compiling.
+ * In self-hosted single-user mode there is no subscription; tenant ownership is enough.
  */
-export async function requireSubscribedTenantOwner(request?: NextRequest): Promise<TenantAuthResult> {
-  const result = await requireTenantOwner(request);
-  if ('response' in result) return result;
-
-  const { session, tenant } = result;
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.id },
-    include: { subscription: true },
-  });
-
-  if (!user || !hasActiveAccess(user.subscription)) {
-    return { response: errorResponse('Active subscription required', 403) };
-  }
-
-  return { session, tenant };
-}
+export const requireSubscribedTenantOwner = requireTenantOwner;

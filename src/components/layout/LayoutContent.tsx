@@ -18,7 +18,6 @@ interface LayoutContentProps {
     navLinks: NavLink[];
     hasContactPage: boolean;
     hasLandingPage: boolean;
-    hasPricingPage: boolean;
   };
   footerData: {
     settings: FooterSettings;
@@ -39,7 +38,7 @@ export function LayoutContent({ children, headerData, footerData }: LayoutConten
   }
 
   // Pages that manage their own header/layout (no Navbar/Footer)
-  const isSelfManagedPage = pathname === '/signup' || pathname === '/onboarding' || pathname.startsWith('/dashboard') || pathname.startsWith('/checkout');
+  const isSelfManagedPage = pathname === '/signup' || pathname.startsWith('/dashboard');
 
   if (isSelfManagedPage) {
     return (
@@ -62,7 +61,7 @@ export function LayoutContent({ children, headerData, footerData }: LayoutConten
       <Suspense fallback={null}>
         <ProgressBar />
       </Suspense>
-      <Navbar settings={headerData.settings} navLinks={headerData.navLinks} hasContactPage={headerData.hasContactPage} hasLandingPage={headerData.hasLandingPage} hasPricingPage={headerData.hasPricingPage} />
+      <Navbar settings={headerData.settings} navLinks={headerData.navLinks} hasContactPage={headerData.hasContactPage} hasLandingPage={headerData.hasLandingPage} />
       <main className="flex-1 pt-16">
         <PageTransition>
           {children}

@@ -23,7 +23,6 @@ import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/components/dashboard/DashboardContext';
 import { FloatingPanel } from '@/components/dashboard/FloatingPanel';
-import { SubscriptionExpiredBanner } from '@/components/subscription/SubscriptionExpiredBanner';
 
 interface IntegrationStatus {
   configured: boolean;
@@ -83,7 +82,7 @@ interface JiraUser {
 
 export default function IntegrationsPage() {
   const searchParams = useSearchParams();
-  const { isLoading: contextLoading, hasActiveAccess } = useDashboard();
+  const { isLoading: contextLoading } = useDashboard();
 
   // Loading states
   const [isLoading, setIsLoading] = useState(true);
@@ -618,9 +617,6 @@ export default function IntegrationsPage() {
     <div>
       <h1 className="text-2xl font-bold mb-1 text-[var(--text-primary)]">Integrations</h1>
       <p className="text-[var(--text-secondary)] text-sm mb-6">Connect third-party services to your portal.</p>
-
-      {/* Read-only banner */}
-      {readOnly && <SubscriptionExpiredBanner />}
 
       {/* Success/Error Messages */}
       {success && (

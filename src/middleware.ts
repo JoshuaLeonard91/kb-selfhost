@@ -281,7 +281,7 @@ function buildCsp(nonce: string): string {
     "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: https: blob: https://cdn.discordapp.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self' https://discord.com https://*.atlassian.net https://*.atlassian.com https://api.atlassian.com https://*.hygraph.com https://*.graphassets.com https://api.stripe.com",
+    "connect-src 'self' https://discord.com https://*.atlassian.net https://*.atlassian.com https://api.atlassian.com https://*.hygraph.com https://*.graphassets.com",
     "frame-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -319,15 +319,6 @@ export async function middleware(request: NextRequest) {
 
   // Extract tenant subdomain
   const tenantSlug = extractTenantSubdomain(request);
-
-  // Skip middleware for Stripe webhooks - needs raw body for signature verification
-  // Still apply minimal security headers (no body parsing required)
-  if (pathname === '/api/stripe/webhook' || pathname === '/api/checkout/webhook') {
-    const response = NextResponse.next();
-    response.headers.set('X-Content-Type-Options', 'nosniff');
-    response.headers.set('Cache-Control', 'no-store, private');
-    return response;
-  }
 
   // Validate HTTP method
   if (!isValidMethod(method)) {

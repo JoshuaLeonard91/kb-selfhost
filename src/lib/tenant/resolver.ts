@@ -9,7 +9,6 @@ import { headers } from 'next/headers';
 import { prisma } from '@/lib/db/client';
 import { decryptFromString } from '@/lib/security/crypto';
 import { RESERVED_SUBDOMAINS } from '@/lib/validation';
-import { hasActiveAccess } from '@/lib/subscription/helpers';
 import type { Tenant, TenantHygraphConfig, TenantJiraConfig, TenantFeatures, TenantBranding } from '@/generated/prisma';
 
 // Tenant with all relations loaded
@@ -125,17 +124,8 @@ export async function getTenantFromRequest(): Promise<TenantContext | null> {
     return null;
   }
 
-  // Check owner's subscription status
-  let subscriptionActive = false;
-  if (tenant.ownerId) {
-    const owner = await prisma.user.findUnique({
-      where: { id: tenant.ownerId },
-      include: { subscription: true },
-    });
-    subscriptionActive = !!owner && hasActiveAccess(owner.subscription);
-  }
-
-  return transformTenantToContext(tenant, subscriptionActive);
+  // Self-hosted single-user: no subscription concept, access is always granted.
+  return transformTenantToContext(tenant, true);
 }
 
 /**
