@@ -11,18 +11,50 @@ import { Article, ArticleCategory, ContactChannel, ResponseTimeItem, ContactPage
 import * as localData from '@/lib/data/articles';
 import * as hygraph from '@/lib/hygraph';
 import { HygraphClient } from '@/lib/hygraph';
+import { getAppSettings } from '@/lib/tenant/resolver';
+import { decryptFromString } from '@/lib/security/crypto';
 
 export type { ContactChannel, ResponseTimeItem, ContactPageSettings, ContactPageData } from '@/types';
 export type { Service, ServiceTier, SLAHighlight, Testimonial, HelpfulResource, ServicesPageContent, FooterSettings, FooterLink, HeaderSettings, NavLink, TicketCategory, LandingFeature, LandingPageContent, PricingFaq, PricingPageContent } from '@/lib/hygraph';
 
 type CMSProvider = 'hygraph' | 'local';
 
+function safeDecrypt(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    return decryptFromString(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve Hygraph credentials — DB-stored AppSettings take precedence
+ * over env vars, so dashboard-configured credentials work without restart.
+ * Returns a fresh HygraphClient (React `cache()` ensures single instance per request).
+ */
 const getHygraphClient = cache(async (): Promise<HygraphClient | null> => {
-  return hygraph.isAvailable() ? hygraph.hygraph : null;
+  const settings = await getAppSettings();
+  const endpoint = settings.hygraphEndpoint || process.env.HYGRAPH_ENDPOINT || null;
+  const token = safeDecrypt(settings.hygraphTokenEnc) || process.env.HYGRAPH_TOKEN || null;
+
+  if (!endpoint) return null;
+
+  // Use the module singleton when DB is empty and env matches — preserves its cache.
+  if (
+    !settings.hygraphEndpoint &&
+    endpoint === process.env.HYGRAPH_ENDPOINT &&
+    hygraph.isAvailable()
+  ) {
+    return hygraph.hygraph;
+  }
+
+  return new HygraphClient({ endpoint, token: token ?? undefined });
 });
 
-export function getCMSProvider(): CMSProvider {
-  return hygraph.isAvailable() ? 'hygraph' : 'local';
+export async function getCMSProvider(): Promise<CMSProvider> {
+  const client = await getHygraphClient();
+  return client ? 'hygraph' : 'local';
 }
 
 // ==========================================

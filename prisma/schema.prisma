@@ -76,6 +76,19 @@ model AppSettings {
   showServerIdField      Boolean @default(false)
   showDiscordUserIdField Boolean @default(false)
 
+  // Hygraph integration (set via dashboard; env vars act as fallback)
+  hygraphEndpoint          String?
+  hygraphTokenEnc          String?
+  hygraphWebhookSecretEnc  String?
+
+  // Jira Service Desk integration (API token mode only for self-host)
+  jiraDomain        String?
+  jiraEmail         String?
+  jiraApiTokenEnc   String?
+  jiraServiceDeskId String?
+  jiraRequestTypeId String?
+  jiraProjectKey    String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

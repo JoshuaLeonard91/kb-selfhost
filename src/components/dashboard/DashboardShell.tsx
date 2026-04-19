@@ -40,6 +40,14 @@ function TicketFormIcon({ className = 'w-5 h-5' }: { className?: string }) {
   );
 }
 
+function IntegrationsIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" />
+    </svg>
+  );
+}
+
 function MenuIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -64,6 +72,7 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'Overview', icon: OverviewIcon, exact: true },
   { href: '/dashboard/settings', label: 'Appearance', icon: AppearanceIcon },
   { href: '/dashboard/ticket-form', label: 'Ticket Form', icon: TicketFormIcon },
+  { href: '/dashboard/integrations', label: 'Integrations', icon: IntegrationsIcon },
 ];
 
 // ==========================================

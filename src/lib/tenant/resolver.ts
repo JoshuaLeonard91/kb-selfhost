@@ -11,7 +11,17 @@
 
 import { cache } from 'react';
 import { prisma } from '@/lib/db/client';
+import { decryptFromString } from '@/lib/security/crypto';
 import type { AppSettings } from '@/generated/prisma';
+
+function safeDecrypt(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    return decryptFromString(value);
+  } catch {
+    return null;
+  }
+}
 
 export interface TenantContext {
   id: string;
@@ -65,6 +75,15 @@ const DEFAULT_SETTINGS: Omit<AppSettings, 'createdAt' | 'updatedAt'> = {
   tipsEnabled: false,
   showServerIdField: false,
   showDiscordUserIdField: false,
+  hygraphEndpoint: null,
+  hygraphTokenEnc: null,
+  hygraphWebhookSecretEnc: null,
+  jiraDomain: null,
+  jiraEmail: null,
+  jiraApiTokenEnc: null,
+  jiraServiceDeskId: null,
+  jiraRequestTypeId: null,
+  jiraProjectKey: null,
 };
 
 /**
@@ -103,20 +122,22 @@ export async function updateAppSettings(
 export const getTenantFromRequest = cache(async (): Promise<TenantContext | null> => {
   const settings = await getAppSettings();
 
-  const hygraphEndpoint = process.env.HYGRAPH_ENDPOINT || null;
-  const hygraphToken = process.env.HYGRAPH_TOKEN || null;
+  const hygraphEndpoint = settings.hygraphEndpoint || process.env.HYGRAPH_ENDPOINT || null;
+  const hygraphToken = safeDecrypt(settings.hygraphTokenEnc) || process.env.HYGRAPH_TOKEN || null;
   const hygraph = hygraphEndpoint ? { endpoint: hygraphEndpoint, token: hygraphToken } : null;
 
-  const jiraDomain = process.env.JIRA_DOMAIN || null;
-  const jiraConnected = !!(jiraDomain && process.env.JIRA_API_TOKEN && process.env.JIRA_EMAIL);
+  const jiraDomain = settings.jiraDomain || process.env.JIRA_DOMAIN || null;
+  const jiraEmail = settings.jiraEmail || process.env.JIRA_EMAIL || null;
+  const jiraApiToken = safeDecrypt(settings.jiraApiTokenEnc) || process.env.JIRA_API_TOKEN || null;
+  const jiraConnected = !!(jiraDomain && jiraEmail && jiraApiToken);
   const jira = jiraDomain
     ? {
         connected: jiraConnected,
         cloudId: null,
         cloudUrl: `https://${jiraDomain}`,
-        serviceDeskId: process.env.JIRA_SERVICE_DESK_ID || null,
-        requestTypeId: process.env.JIRA_REQUEST_TYPE_ID || null,
-        projectKey: process.env.JIRA_PROJECT_KEY || null,
+        serviceDeskId: settings.jiraServiceDeskId || process.env.JIRA_SERVICE_DESK_ID || null,
+        requestTypeId: settings.jiraRequestTypeId || process.env.JIRA_REQUEST_TYPE_ID || null,
+        projectKey: settings.jiraProjectKey || process.env.JIRA_PROJECT_KEY || null,
       }
     : null;
 

@@ -12,6 +12,27 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { revalidateTag } from 'next/cache';
 import { hygraph } from '@/lib/hygraph';
+import { prisma } from '@/lib/db/client';
+import { decryptFromString } from '@/lib/security/crypto';
+
+async function getWebhookSecret(): Promise<string | null> {
+  try {
+    const settings = await prisma.appSettings.findUnique({
+      where: { id: 'default' },
+      select: { hygraphWebhookSecretEnc: true },
+    });
+    if (settings?.hygraphWebhookSecretEnc) {
+      try {
+        return decryptFromString(settings.hygraphWebhookSecretEnc);
+      } catch {
+        // fall through to env
+      }
+    }
+  } catch {
+    // DB not ready — fall through to env
+  }
+  return process.env.HYGRAPH_WEBHOOK_SECRET || null;
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -65,7 +86,7 @@ export async function POST(request: NextRequest) {
   const signature = request.headers.get('gcms-signature');
   const body = await request.text();
 
-  const secret = process.env.HYGRAPH_WEBHOOK_SECRET;
+  const secret = await getWebhookSecret();
   if (!secret) {
     return NextResponse.json({ error: 'Webhook not configured' }, { status: 404 });
   }
