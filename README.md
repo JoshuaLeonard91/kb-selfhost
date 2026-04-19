@@ -28,10 +28,12 @@ Copy `.env.example` to `.env` and fill in:
 | `AUTH_SECRET` | `openssl rand -hex 32` |
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Discord OAuth app |
 | `DISCORD_OWNER_ID` | Your Discord user ID — grants `/dashboard` access |
+| `HYGRAPH_ENDPOINT` / `HYGRAPH_TOKEN` | Hygraph CMS content API — drives articles, services, landing page, and ticket categories |
+| `HYGRAPH_WEBHOOK_SECRET` | Shared secret for Hygraph → `/api/webhooks/hygraph` cache invalidation |
 
 Set the OAuth app's redirect URI to `${AUTH_URL}/api/auth/callback/discord`.
 
-Optional integrations (leave blank to disable): Google/GitHub OAuth, Hygraph CMS (`HYGRAPH_ENDPOINT`, `HYGRAPH_TOKEN`, `HYGRAPH_WEBHOOK_SECRET`), Jira Service Desk (`JIRA_DOMAIN`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_SERVICE_DESK_ID`, `JIRA_REQUEST_TYPE_ID`, `JIRA_PROJECT_KEY`).
+Optional integrations (leave blank to disable): Google/GitHub OAuth, Jira Service Desk (`JIRA_DOMAIN`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_SERVICE_DESK_ID`, `JIRA_REQUEST_TYPE_ID`, `JIRA_PROJECT_KEY`).
 
 ## Run locally
 
