@@ -91,9 +91,9 @@ export interface CreateRequestResponse {
   error?: string;
 }
 
-const ATLASSIAN_DOMAIN = process.env.ATLASSIAN_DOMAIN || '';
-const ATLASSIAN_EMAIL = process.env.ATLASSIAN_EMAIL || '';
-const ATLASSIAN_API_TOKEN = process.env.ATLASSIAN_API_TOKEN || '';
+const JIRA_DOMAIN = process.env.JIRA_DOMAIN || '';
+const JIRA_EMAIL = process.env.JIRA_EMAIL || '';
+const JIRA_API_TOKEN = process.env.JIRA_API_TOKEN || '';
 const JIRA_SERVICE_DESK_ID = process.env.JIRA_SERVICE_DESK_ID || '';
 const JIRA_REQUEST_TYPE_ID = process.env.JIRA_REQUEST_TYPE_ID || '';
 
@@ -145,9 +145,9 @@ export class JiraServiceDeskClient {
     } else {
       // Basic auth mode (existing behavior, env-var fallback)
       this.authMode = 'basic';
-      const domain = config?.domain || ATLASSIAN_DOMAIN;
-      const email = config?.email || ATLASSIAN_EMAIL;
-      const apiToken = config?.apiToken || ATLASSIAN_API_TOKEN;
+      const domain = config?.domain || JIRA_DOMAIN;
+      const email = config?.email || JIRA_EMAIL;
+      const apiToken = config?.apiToken || JIRA_API_TOKEN;
 
       this.isConfigured = Boolean(domain && email && apiToken && sdId);
       this.baseUrl = domain ? `https://${domain}/rest/api/3` : '';

@@ -1,0 +1,20 @@
+services:
+  app:
+    build: .
+    image: kb-selfhost:latest
+    container_name: kb-selfhost
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: file:/app/data/selfhost.db
+      NODE_ENV: production
+    volumes:
+      - selfhost-data:/app/data
+      - selfhost-logs:/app/logs
+
+volumes:
+  selfhost-data:
+  selfhost-logs:

@@ -53,9 +53,6 @@ export async function GET(
     sameSite: 'lax' as const,
     maxAge: 60 * 10, // 10 minutes
     path: '/',
-    ...(process.env.NODE_ENV === 'production' && process.env.AUTH_COOKIE_DOMAIN
-      ? { domain: process.env.AUTH_COOKIE_DOMAIN }
-      : {}),
   };
 
   cookieStore.set('oauth_state', state, cookieOptions);

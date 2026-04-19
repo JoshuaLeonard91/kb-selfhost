@@ -5,8 +5,8 @@ import type { NextConfig } from "next";
 // conflict with the nonce-based policy.
 
 const nextConfig: NextConfig = {
-  // Prevent bundler from processing discord.js (native modules like zlib-sync)
-  serverExternalPackages: ['discord.js', '@discordjs/ws', '@discordjs/rest', 'zlib-sync'],
+  // Produce a self-contained build for Docker
+  output: 'standalone',
   // Allow images from Hygraph CDN
   images: {
     remotePatterns: [

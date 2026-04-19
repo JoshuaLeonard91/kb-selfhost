@@ -25,21 +25,24 @@ export async function GET(
   const providerConfig = getProvider(providerName);
   const cookieStore = await cookies();
 
-  // AUTH_URL is the main domain used for OAuth callback
+  // AUTH_URL is the base URL used for OAuth callbacks and redirects
   const authBaseUrl = process.env.AUTH_URL || 'http://localhost:3000';
 
-  // Get callback URL and original tenant origin
+  // Get callback URL and original origin
   const callbackUrl = cookieStore.get('oauth_callback')?.value || '/support';
   const rawTenantOrigin = cookieStore.get('oauth_origin')?.value || authBaseUrl;
 
-  // Validate tenantOrigin to prevent open redirects
-  const appDomain = process.env.APP_DOMAIN || 'helpportal.app';
+  // Single-instance self-host: only allow origins matching AUTH_URL (or localhost for dev)
+  let appHostname = 'localhost';
+  try {
+    appHostname = new URL(authBaseUrl).hostname;
+  } catch {
+    // fall through
+  }
   let tenantOrigin = authBaseUrl;
   try {
     const parsed = new URL(rawTenantOrigin);
-    const isAllowed = parsed.hostname === appDomain
-      || parsed.hostname.endsWith(`.${appDomain}`)
-      || parsed.hostname === 'localhost';
+    const isAllowed = parsed.hostname === appHostname || parsed.hostname === 'localhost';
     if (isAllowed) {
       tenantOrigin = rawTenantOrigin;
     }
@@ -262,16 +265,12 @@ export async function GET(
 
     const response = NextResponse.redirect(setSessionUrl.toString());
 
-    // Clear OAuth state cookies
-    const oauthCookieDomain = process.env.AUTH_COOKIE_DOMAIN;
+    // Clear OAuth state cookies (single-instance: no cross-subdomain cookie)
     const deleteOptions = {
       path: '/',
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax' as const,
-      ...(process.env.NODE_ENV === 'production' && oauthCookieDomain
-        ? { domain: oauthCookieDomain }
-        : {}),
     };
 
     response.cookies.set('oauth_state', '', { ...deleteOptions, maxAge: 0 });

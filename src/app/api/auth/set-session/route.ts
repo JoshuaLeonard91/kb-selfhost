@@ -67,12 +67,18 @@ export async function GET(request: NextRequest) {
   const handoffToken = request.nextUrl.searchParams.get('token');
   const callbackUrl = request.nextUrl.searchParams.get('callback') || '/support';
 
-  // Build real origin — prefer env var, fall back to validated forwarded headers
+  // Build real origin — prefer AUTH_URL, fall back to validated forwarded headers
   const forwardedHost = request.headers.get('x-forwarded-host') || request.headers.get('host') || request.nextUrl.host;
   const forwardedProto = request.headers.get('x-forwarded-proto') || 'https';
-  const appDomain = process.env.APP_DOMAIN || 'helpportal.app';
-  const isAllowedHost = forwardedHost === appDomain || forwardedHost.endsWith(`.${appDomain}`) || forwardedHost === 'localhost' || forwardedHost.startsWith('localhost:');
-  const realOrigin = isAllowedHost ? `${forwardedProto}://${forwardedHost}` : `https://${appDomain}`;
+  const authBaseUrl = process.env.AUTH_URL || 'http://localhost:3000';
+  let appHostname = 'localhost';
+  try {
+    appHostname = new URL(authBaseUrl).hostname;
+  } catch {
+    // fall through
+  }
+  const isAllowedHost = forwardedHost === appHostname || forwardedHost.split(':')[0] === appHostname || forwardedHost === 'localhost' || forwardedHost.startsWith('localhost:');
+  const realOrigin = isAllowedHost ? `${forwardedProto}://${forwardedHost}` : authBaseUrl;
 
   // Validate handoff token exists
   if (!handoffToken) {

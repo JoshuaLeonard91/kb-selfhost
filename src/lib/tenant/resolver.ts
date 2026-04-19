@@ -107,13 +107,13 @@ export const getTenantFromRequest = cache(async (): Promise<TenantContext | null
   const hygraphToken = process.env.HYGRAPH_TOKEN || null;
   const hygraph = hygraphEndpoint ? { endpoint: hygraphEndpoint, token: hygraphToken } : null;
 
-  const jiraUrl = process.env.JIRA_URL || null;
-  const jiraConnected = !!(jiraUrl && process.env.JIRA_API_TOKEN && process.env.JIRA_EMAIL);
-  const jira = jiraUrl
+  const jiraDomain = process.env.JIRA_DOMAIN || null;
+  const jiraConnected = !!(jiraDomain && process.env.JIRA_API_TOKEN && process.env.JIRA_EMAIL);
+  const jira = jiraDomain
     ? {
         connected: jiraConnected,
         cloudId: null,
-        cloudUrl: jiraUrl,
+        cloudUrl: `https://${jiraDomain}`,
         serviceDeskId: process.env.JIRA_SERVICE_DESK_ID || null,
         requestTypeId: process.env.JIRA_REQUEST_TYPE_ID || null,
         projectKey: process.env.JIRA_PROJECT_KEY || null,
