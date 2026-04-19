@@ -35,11 +35,13 @@ export interface TenantContext {
   } | null;
   jira: {
     connected: boolean;
+    authMode: string | null;
     cloudId: string | null;
     cloudUrl: string | null;
     serviceDeskId: string | null;
     requestTypeId: string | null;
     projectKey: string | null;
+    projectId: string | null;
   } | null;
   features: {
     articlesEnabled: boolean;
@@ -78,12 +80,17 @@ const DEFAULT_SETTINGS: Omit<AppSettings, 'createdAt' | 'updatedAt'> = {
   hygraphEndpoint: null,
   hygraphTokenEnc: null,
   hygraphWebhookSecretEnc: null,
-  jiraDomain: null,
-  jiraEmail: null,
-  jiraApiTokenEnc: null,
+  jiraConnected: false,
+  jiraAuthMode: null,
+  jiraCloudId: null,
+  jiraCloudUrl: null,
+  jiraAccessTokenEnc: null,
+  jiraRefreshTokenEnc: null,
+  jiraTokenExpiry: null,
+  jiraProjectKey: null,
+  jiraProjectId: null,
   jiraServiceDeskId: null,
   jiraRequestTypeId: null,
-  jiraProjectKey: null,
 };
 
 /**
@@ -126,18 +133,16 @@ export const getTenantFromRequest = cache(async (): Promise<TenantContext | null
   const hygraphToken = safeDecrypt(settings.hygraphTokenEnc) || process.env.HYGRAPH_TOKEN || null;
   const hygraph = hygraphEndpoint ? { endpoint: hygraphEndpoint, token: hygraphToken } : null;
 
-  const jiraDomain = settings.jiraDomain || process.env.JIRA_DOMAIN || null;
-  const jiraEmail = settings.jiraEmail || process.env.JIRA_EMAIL || null;
-  const jiraApiToken = safeDecrypt(settings.jiraApiTokenEnc) || process.env.JIRA_API_TOKEN || null;
-  const jiraConnected = !!(jiraDomain && jiraEmail && jiraApiToken);
-  const jira = jiraDomain
+  const jira = settings.jiraConnected
     ? {
-        connected: jiraConnected,
-        cloudId: null,
-        cloudUrl: `https://${jiraDomain}`,
-        serviceDeskId: settings.jiraServiceDeskId || process.env.JIRA_SERVICE_DESK_ID || null,
-        requestTypeId: settings.jiraRequestTypeId || process.env.JIRA_REQUEST_TYPE_ID || null,
-        projectKey: settings.jiraProjectKey || process.env.JIRA_PROJECT_KEY || null,
+        connected: true,
+        authMode: settings.jiraAuthMode,
+        cloudId: settings.jiraCloudId,
+        cloudUrl: settings.jiraCloudUrl,
+        serviceDeskId: settings.jiraServiceDeskId,
+        requestTypeId: settings.jiraRequestTypeId,
+        projectKey: settings.jiraProjectKey,
+        projectId: settings.jiraProjectId,
       }
     : null;
 

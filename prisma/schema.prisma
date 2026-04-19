@@ -81,13 +81,18 @@ model AppSettings {
   hygraphTokenEnc          String?
   hygraphWebhookSecretEnc  String?
 
-  // Jira Service Desk integration (API token mode only for self-host)
-  jiraDomain        String?
-  jiraEmail         String?
-  jiraApiTokenEnc   String?
-  jiraServiceDeskId String?
-  jiraRequestTypeId String?
-  jiraProjectKey    String?
+  // Jira Service Desk integration (Atlassian OAuth 2.0 / 3LO)
+  jiraConnected        Boolean   @default(false)
+  jiraAuthMode         String?   // "oauth" (only mode supported in self-host)
+  jiraCloudId          String?   // Atlassian cloudId for API calls
+  jiraCloudUrl         String?   // e.g. https://acme.atlassian.net
+  jiraAccessTokenEnc   String?
+  jiraRefreshTokenEnc  String?
+  jiraTokenExpiry      DateTime?
+  jiraProjectKey       String?
+  jiraProjectId        String?
+  jiraServiceDeskId    String?
+  jiraRequestTypeId    String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

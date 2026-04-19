@@ -1,43 +1,47 @@
 /**
- * Ticket Provider Adapter (self-host single-instance)
+ * Ticket Provider Adapter (self-host, OAuth-only Jira).
  *
- * Builds a Jira client using effective credentials — DB-stored
- * AppSettings take precedence over env vars. The singleton client
- * from `@/lib/atlassian/client` is only used as an env-only fallback.
+ * Pulls Jira OAuth credentials from the singleton AppSettings row,
+ * refreshes the access token via token-manager when needed, and returns
+ * a Bearer-authed JiraServiceDeskClient.
  */
 
 import type { TicketProvider } from './types';
 import { JiraTicketProvider } from './providers/jira';
 import { JiraServiceDeskClient } from '@/lib/atlassian/client';
 import { getAppSettings } from '@/lib/tenant/resolver';
-import { decryptFromString } from '@/lib/security/crypto';
-
-function safeDecrypt(value: string | null | undefined): string | null {
-  if (!value) return null;
-  try {
-    return decryptFromString(value);
-  } catch {
-    return null;
-  }
-}
+import { getValidAccessToken } from '@/lib/atlassian/token-manager';
 
 async function buildProvider(): Promise<JiraTicketProvider> {
   const settings = await getAppSettings();
 
-  const domain = settings.jiraDomain || process.env.JIRA_DOMAIN || '';
-  const email = settings.jiraEmail || process.env.JIRA_EMAIL || '';
-  const apiToken = safeDecrypt(settings.jiraApiTokenEnc) || process.env.JIRA_API_TOKEN || '';
-  const serviceDeskId = settings.jiraServiceDeskId || process.env.JIRA_SERVICE_DESK_ID || '';
-  const requestTypeId = settings.jiraRequestTypeId || process.env.JIRA_REQUEST_TYPE_ID || '';
-  const projectKey = settings.jiraProjectKey || process.env.JIRA_PROJECT_KEY || '';
+  if (
+    !settings.jiraConnected ||
+    settings.jiraAuthMode !== 'oauth' ||
+    !settings.jiraCloudId ||
+    !settings.jiraAccessTokenEnc ||
+    !settings.jiraRefreshTokenEnc
+  ) {
+    // Return an unconfigured client — isAvailable() will be false.
+    return new JiraTicketProvider(new JiraServiceDeskClient());
+  }
+
+  const accessToken = await getValidAccessToken({
+    accessTokenEnc: settings.jiraAccessTokenEnc,
+    refreshTokenEnc: settings.jiraRefreshTokenEnc,
+    tokenExpiry: settings.jiraTokenExpiry,
+  });
+
+  if (!accessToken) {
+    return new JiraTicketProvider(new JiraServiceDeskClient());
+  }
 
   const client = new JiraServiceDeskClient({
-    domain,
-    email,
-    apiToken,
-    serviceDeskId,
-    requestTypeId,
-    projectKey,
+    cloudId: settings.jiraCloudId,
+    oauthAccessToken: accessToken,
+    serviceDeskId: settings.jiraServiceDeskId || undefined,
+    requestTypeId: settings.jiraRequestTypeId || undefined,
+    projectKey: settings.jiraProjectKey || undefined,
   });
 
   return new JiraTicketProvider(client);
@@ -47,10 +51,6 @@ export async function getTicketProvider(): Promise<TicketProvider> {
   return buildProvider();
 }
 
-/**
- * Resolve the ticket provider for the current request.
- * Returns an error if Jira credentials are not configured.
- */
 export async function resolveProviderFromRequest(): Promise<{
   provider: TicketProvider | null;
   tenantId: string | null;
