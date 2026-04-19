@@ -10,7 +10,7 @@ Forked from a multi-tenant SaaS codebase and trimmed down — no Stripe, no Disc
 
 - **Next.js 16** (React 19, TypeScript, Tailwind 4) with React Server Components
 - **Prisma + SQLite** — three models: `User`, `OAuthIdentity`, and an `AppSettings` singleton
-- **OAuth login** — Discord (required), Google + GitHub (optional) for support portal users
+- **OAuth login** — Discord (required) for support portal users + owner identification
 - **Owner dashboard** at `/dashboard`, gated by your Discord user ID
 - **Jira Service Desk** integration — tickets filed via API token
 - **Hygraph CMS** integration — articles, services, landing page, ticket categories
@@ -37,10 +37,6 @@ Both Hygraph and Jira credentials can be configured either via env vars or from 
    - Production: `https://support.yourdomain.com/api/auth/callback/discord`
 
    The path is always `/api/auth/callback/discord`. The host must match `AUTH_URL` in your `.env`.
-
-5. (Optional) Repeat for Google and GitHub if you want to offer additional login providers for support-portal users. Their redirect URIs follow the same pattern:
-   - `${AUTH_URL}/api/auth/callback/google`
-   - `${AUTH_URL}/api/auth/callback/github`
 
 ### Find your Discord user ID
 
@@ -102,11 +98,11 @@ DISCORD_CLIENT_SECRET=<from step 2>
 DISCORD_OWNER_ID=<your Discord user ID>
 ```
 
-### Integrations (optional — can be set via dashboard instead)
+### Integrations (configured via dashboard)
 
-Leave `HYGRAPH_*` and `JIRA_*` blank on first boot. After you log in, visit `/dashboard/integrations` to connect them via the UI — credentials are AES-256-GCM encrypted before being stored in SQLite.
+Jira Service Desk is connected from `/dashboard/integrations` using its OAuth flow — no env vars required. Hygraph can be configured from the same page, or via the optional `HYGRAPH_*` env vars in `.env.example` as a fallback (dashboard values take precedence).
 
-If you'd rather manage them as env vars, the familiar names are in `.env.example`. Env vars act as fallback: if the dashboard has values saved, those win.
+All dashboard-stored credentials are AES-256-GCM encrypted in SQLite before hitting disk.
 
 ---
 
