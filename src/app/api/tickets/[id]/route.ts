@@ -3,9 +3,6 @@ import { isAuthenticated, getSession } from '@/lib/auth';
 import { resolveProviderFromRequest } from '@/lib/ticketing/adapter';
 import { validateCsrfRequest, csrfErrorResponse } from '@/lib/security/csrf';
 import { verifyFileSignature, sanitizeFilename } from '@/lib/security/uploads';
-import { refreshTicketDM } from '@/lib/discord-bot/helpers';
-import { MAIN_DOMAIN_BOT_ID } from '@/lib/discord-bot/constants';
-import { prisma } from '@/lib/db/client';
 
 export async function GET(
   request: NextRequest,
@@ -32,7 +29,7 @@ export async function GET(
     }
 
     // Tenant-aware provider
-    const { provider, tenantId, error: providerError } = await resolveProviderFromRequest();
+    const { provider, error: providerError } = await resolveProviderFromRequest();
     if (!provider) {
       return NextResponse.json(
         { success: false, error: providerError || 'Ticketing is not configured.' },
@@ -47,19 +44,6 @@ export async function GET(
       return NextResponse.json(
         { success: false, error: 'Ticket not found' },
         { status: 404 }
-      );
-    }
-
-    // Fire-and-forget: refresh the Discord DM with latest data from Jira
-    // Only attempt if user has a Discord ID (DM tracker uses Discord snowflake)
-    const botId = tenantId || MAIN_DOMAIN_BOT_ID;
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { discordId: true },
-    });
-    if (dbUser?.discordId) {
-      refreshTicketDM(botId, ticketId, dbUser.discordId).catch(err =>
-        console.error('[API] DM refresh on ticket view failed:', err)
       );
     }
 
@@ -185,7 +169,7 @@ export async function POST(
     }
 
     // Tenant-aware provider
-    const { provider, tenantId } = await resolveProviderFromRequest();
+    const { provider } = await resolveProviderFromRequest();
     if (!provider) {
       return NextResponse.json(
         { success: false, error: 'Ticketing is not configured.' },
@@ -216,19 +200,6 @@ export async function POST(
           const safeName = sanitizeFilename(file.name);
           await provider.addAttachment!(ticketId, buffer, safeName, file.type);
         })
-      );
-    }
-
-    // Fire-and-forget: refresh the Discord DM with the new comment
-    // Only attempt if user has a Discord ID (DM tracker uses Discord snowflake)
-    const botId = tenantId || MAIN_DOMAIN_BOT_ID;
-    const commentDbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { discordId: true },
-    });
-    if (commentDbUser?.discordId) {
-      refreshTicketDM(botId, ticketId, commentDbUser.discordId).catch(err =>
-        console.error('[API] DM refresh after comment failed:', err)
       );
     }
 
@@ -282,7 +253,7 @@ export async function PATCH(
     }
 
     // Tenant-aware provider
-    const { provider, tenantId } = await resolveProviderFromRequest();
+    const { provider } = await resolveProviderFromRequest();
     if (!provider) {
       return NextResponse.json(
         { success: false, error: 'Ticketing is not configured.' },
@@ -319,19 +290,6 @@ export async function PATCH(
 
     // Re-fetch updated ticket
     const updated = await provider.getTicket(ticketId, user.id);
-
-    // Fire-and-forget: refresh the Discord DM with the new status
-    // Only attempt if user has a Discord ID (DM tracker uses Discord snowflake)
-    const botId = tenantId || MAIN_DOMAIN_BOT_ID;
-    const statusDbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { discordId: true },
-    });
-    if (statusDbUser?.discordId) {
-      refreshTicketDM(botId, ticketId, statusDbUser.discordId).catch(err =>
-        console.error('[API] DM refresh after status change failed:', err)
-      );
-    }
 
     return NextResponse.json({
       success: true,
