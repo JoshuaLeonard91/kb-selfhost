@@ -1,0 +1,82 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# security logs
+/logs
+*.log
+
+
+# security - never commit these
+*.key
+*.pem
+*.cert
+secrets.json
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# playwright
+.playwright-mcp/
+
+# documentation (local only)
+/docs/
+/security-audit/
+client\ setup.md
+user\ stories\ -\ user\ stories\ (specific).pdf
+
+/src/generated/prisma
+
+# Local scripts (Hygraph management, debugging, etc.)
+/scripts/
+
+# Prisma local files
+prisma/seed-donuts.ts
+prisma/reset-donuts-color.ts
+prisma/migrations/20260202_remove_zendesk/migration.sql
+prisma/schema.prisma
+nul
+TESTING_CLAIM_FEATURE.md
+CLIENT_SETUP.md
+.claude/settings.local.json
+error.txt
+navbar-dark-theme.png
+navbar-oceanic-theme.png
