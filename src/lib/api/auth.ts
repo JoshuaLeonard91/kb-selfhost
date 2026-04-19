@@ -1,18 +1,20 @@
 /**
- * Shared API route auth utilities
+ * Shared API route auth utilities (self-host single-user).
  *
- * Eliminates duplicated auth + tenant ownership boilerplate across routes.
+ * `requireAuth` — any authenticated user.
+ * `requireOwner` — owner only (session.id matches env DISCORD_OWNER_ID,
+ *   or DISCORD_OWNER_ID is unset in non-production).
+ *
+ * `requireTenantOwner` and `requireSubscribedTenantOwner` are aliases kept
+ * so existing dashboard routes compile without edits.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticated, getSession } from '@/lib/auth';
 import { validateCsrfRequest } from '@/lib/security/csrf';
-import { getTenantFromRequest } from '@/lib/tenant/resolver';
 import { prisma } from '@/lib/db/client';
 import type { SessionUser } from '@/types';
-import type { Tenant } from '@/generated/prisma';
 
-/** Standard security headers applied to all dashboard API responses */
 export const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'Cache-Control': 'no-store, private',
@@ -24,20 +26,30 @@ type AuthSuccess = { session: SessionUser };
 type AuthError = { response: NextResponse };
 export type AuthResult = AuthSuccess | AuthError;
 
-type TenantAuthSuccess = { session: SessionUser; tenant: Tenant };
-type TenantAuthError = { response: NextResponse };
-export type TenantAuthResult = TenantAuthSuccess | TenantAuthError;
+type OwnerAuthSuccess = { session: SessionUser; tenant: OwnerTenant };
+type OwnerAuthError = { response: NextResponse };
+export type TenantAuthResult = OwnerAuthSuccess | OwnerAuthError;
+
+/**
+ * Stand-in for the removed `Tenant` model — routes that previously received a
+ * Tenant row from Prisma get this singleton-shaped object instead.
+ */
+export interface OwnerTenant {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+const OWNER_TENANT: OwnerTenant = {
+  id: 'default',
+  slug: 'default',
+  name: process.env.APP_NAME || 'Support Portal',
+};
 
 function errorResponse(message: string, status: number): NextResponse {
   return NextResponse.json({ error: message }, { status, headers: securityHeaders });
 }
 
-/**
- * Validate authentication and CSRF (for mutations).
- *
- * Pass `request` for handlers that accept mutations so CSRF is auto-checked.
- * Omit for GET-only handlers.
- */
 export async function requireAuth(request?: NextRequest): Promise<AuthResult> {
   const authenticated = await isAuthenticated();
   if (!authenticated) return { response: errorResponse('Not authenticated', 401) };
@@ -54,41 +66,37 @@ export async function requireAuth(request?: NextRequest): Promise<AuthResult> {
 }
 
 /**
- * Validate authentication + resolve tenant ownership.
- *
- * Returns the caller's tenant after verifying they own it.
+ * Owner check — compares the session's Discord ID against DISCORD_OWNER_ID.
+ * In non-production with no owner configured, falls back to any authenticated user
+ * so local dev works without setting the env var.
  */
-export async function requireTenantOwner(request?: NextRequest): Promise<TenantAuthResult> {
+export async function requireOwner(request?: NextRequest): Promise<TenantAuthResult> {
   const authResult = await requireAuth(request);
   if ('response' in authResult) return authResult;
 
   const { session } = authResult;
-  const tenantContext = await getTenantFromRequest();
+  const ownerId = process.env.DISCORD_OWNER_ID?.trim();
 
+  if (!ownerId) {
+    if (process.env.NODE_ENV === 'production') {
+      return { response: errorResponse('Owner not configured', 503) };
+    }
+    return { session, tenant: OWNER_TENANT };
+  }
+
+  // Look up the user's Discord ID. Owner identity is the Discord snowflake,
+  // not the internal User.id (which changes across deployments).
   const user = await prisma.user.findUnique({
     where: { id: session.id },
-    include: { tenants: true },
+    select: { discordId: true },
   });
 
-  if (!user || user.tenants.length === 0) {
-    return { response: errorResponse('No tenant found', 404) };
+  if (!user?.discordId || user.discordId !== ownerId) {
+    return { response: errorResponse('Forbidden', 403) };
   }
 
-  // If tenant context exists (subdomain), require exact match — no fallback
-  // If no tenant context (main domain dashboard), use first tenant
-  const tenant = tenantContext
-    ? user.tenants.find((t) => t.slug === tenantContext.slug)
-    : user.tenants[0];
-
-  if (!tenant) {
-    return { response: errorResponse('Tenant access denied', 403) };
-  }
-
-  return { session, tenant };
+  return { session, tenant: OWNER_TENANT };
 }
 
-/**
- * Alias kept so routes previously requiring a paid subscription keep compiling.
- * In self-hosted single-user mode there is no subscription; tenant ownership is enough.
- */
-export const requireSubscribedTenantOwner = requireTenantOwner;
+export const requireTenantOwner = requireOwner;
+export const requireSubscribedTenantOwner = requireOwner;

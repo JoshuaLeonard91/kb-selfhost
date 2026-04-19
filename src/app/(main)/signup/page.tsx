@@ -21,32 +21,23 @@ export default function SignupPage() {
   const canceled = searchParams.get('canceled') === 'true';
 
   const [isLoading, setIsLoading] = useState(true);
-  const [siteName, setSiteName] = useState('HelpPortal');
+  const siteName = 'Support Portal';
 
   useEffect(() => {
     async function checkAuth() {
       try {
-        // Get tenant context for site name
-        const tenantRes = await fetch('/api/tenant');
-        const tenantData = await tenantRes.json();
-        setSiteName(tenantData.tenant?.name || 'HelpPortal');
-
-        // Check if already authenticated
         const sessionRes = await fetch('/api/auth/session');
         const sessionData = await sessionRes.json();
-
         if (sessionData.authenticated) {
-          // Already logged in - go to dashboard
           router.push('/dashboard');
           return;
         }
-      } catch (err) {
-        console.error('Failed to check auth');
+      } catch {
+        // non-fatal
       } finally {
         setIsLoading(false);
       }
     }
-
     checkAuth();
   }, [router]);
 

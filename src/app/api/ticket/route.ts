@@ -8,8 +8,7 @@ import {
   generateTicketId,
 } from '@/lib/validation';
 import { resolveProviderFromRequest } from '@/lib/ticketing/adapter';
-import { getTenantFromRequest } from '@/lib/tenant/resolver';
-import { prisma } from '@/lib/db/client';
+import { getAppSettings } from '@/lib/tenant/resolver';
 import {
   createSuccessResponse,
   createErrorResponse,
@@ -65,11 +64,11 @@ export async function POST(request: NextRequest) {
 
     // Parse request body
     const body = await request.json();
-    const { serverId, categoryId, severity, description, discordNotify } = body;
+    const { serverId, categoryId, severity, description } = body;
 
-    // Resolve tenant to check feature flags
-    const tenantContext = await getTenantFromRequest();
-    const serverIdRequired = tenantContext?.features.showServerIdField ?? false;
+    // Feature flag — server ID field may be required based on config
+    const settings = await getAppSettings();
+    const serverIdRequired = settings.showServerIdField;
 
     // Validate Discord server ID format (snowflake) — skip if tenant has it disabled
     let sanitizedServerId: string | undefined;
@@ -177,50 +176,6 @@ export async function POST(request: NextRequest) {
       ticketId = generateTicketId();
     } else {
       ticketId = result.ticketId || generateTicketId();
-    }
-
-    // Resolve Discord ID for DM notifications
-    // Discord users: look up from DB. Non-Discord users: accept optional field from form.
-    let discordId: string | null = null;
-    if (user.provider === 'discord') {
-      const dbUser = await prisma.user.findUnique({
-        where: { id: user.id },
-        select: { discordId: true },
-      });
-      discordId = dbUser?.discordId || null;
-    } else if (body.discordUserId && /^\d{17,19}$/.test(body.discordUserId)) {
-      discordId = body.discordUserId;
-    }
-
-    // Update Discord DM notification preference
-    if (typeof discordNotify === 'boolean') {
-      try {
-        const existingUser = await prisma.tenantUser.findFirst({
-          where: { tenantId: null, userId: user.id },
-        });
-        if (existingUser) {
-          await prisma.tenantUser.update({
-            where: { id: existingUser.id },
-            data: {
-              discordNotifications: discordNotify,
-              ...(discordId ? { discordId } : {}),
-            },
-          });
-        } else {
-          await prisma.tenantUser.create({
-            data: {
-              userId: user.id,
-              provider: user.provider,
-              providerId: user.id,
-              displayName: user.displayName,
-              discordId: discordId || null,
-              discordNotifications: discordNotify,
-            },
-          });
-        }
-      } catch (err) {
-        console.error('[Ticket] Failed to update notification preference:', err);
-      }
     }
 
     logTicketSubmission({

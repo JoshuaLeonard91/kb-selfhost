@@ -1,21 +1,10 @@
-/**
- * Tenant Module
- *
- * Multi-tenant support for the portal.
- */
-
-// Server-side resolver
 export {
   getTenantFromRequest,
-  getTenantBySlug,
-  extractSubdomain,
-  isSlugAvailable,
-  transformTenantToContext,
+  getAppSettings,
+  updateAppSettings,
   type TenantContext,
-  type TenantWithConfig,
 } from './resolver';
 
-// Client-side context
 export {
   TenantProvider,
   useTenant,

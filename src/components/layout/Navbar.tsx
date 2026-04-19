@@ -4,7 +4,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../auth/AuthProvider';
-import { useTenant } from '@/lib/tenant/context';
 import { LoginButton } from '../auth/LoginButton';
 import { UserMenu } from './UserMenu';
 import { List, X, Phone, House, PaperPlaneTilt } from '@phosphor-icons/react';
@@ -22,10 +21,7 @@ interface NavbarProps {
 export function Navbar({ settings, navLinks, hasContactPage, hasLandingPage }: NavbarProps) {
   const pathname = usePathname();
   const { user, isLoading } = useAuth();
-  const tenant = useTenant();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const isMainDomain = !tenant;
 
   // Get icon component from name, fallback to House
   const resolveIcon = (iconName: string) => getIcon(iconName, House);
@@ -48,7 +44,7 @@ export function Navbar({ settings, navLinks, hasContactPage, hasLandingPage }: N
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-6">
           {/* Logo - goes to landing page if configured, otherwise support hub */}
-          <Link href={isMainDomain || hasLandingPage ? '/' : '/support'} className="flex items-center gap-2.5 group shrink-0">
+          <Link href={hasLandingPage ? '/' : '/support'} className="flex items-center gap-2.5 group shrink-0">
             {settings.logoIcon ? (
               <div className="w-8 h-8 shrink-0 rounded-lg overflow-hidden shadow-lg group-hover:shadow-[var(--shadow-glow)] transition-shadow">
                 <Image

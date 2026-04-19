@@ -1,16 +1,14 @@
 'use client';
 
 /**
- * Tenant Context Provider
+ * App Config Context Provider (single-instance self-host)
  *
- * Provides tenant configuration to client components.
- * Server components should use getTenantFromRequest() directly.
+ * Same API as the original multi-tenant version so callers keep working.
+ * `useTenant()` always returns a config in the self-hosted build.
  */
 
 import { createContext, useContext, ReactNode } from 'react';
 
-// Client-safe tenant config (no sensitive data)
-// NOTE: Do NOT add internal IDs, tokens, or sensitive configuration here
 export interface ClientTenantConfig {
   slug: string;
   name: string;
@@ -28,8 +26,7 @@ export interface ClientTenantConfig {
     logoUrl: string | null;
     faviconUrl: string | null;
     primaryColor: string | null;
-    theme: string | null;  // Theme ID: dark, light, spooky, arctic, dusk, ember, twilight, pastel, oceanic
-    // NOTE: customDomain excluded - internal config
+    theme: string | null;
   } | null;
   jiraConnected: boolean;
 }
@@ -41,40 +38,20 @@ interface TenantProviderProps {
   children: ReactNode;
 }
 
-/**
- * Wrap your app with TenantProvider to provide tenant context
- */
 export function TenantProvider({ tenant, children }: TenantProviderProps) {
-  return (
-    <TenantContext.Provider value={tenant}>
-      {children}
-    </TenantContext.Provider>
-  );
+  return <TenantContext.Provider value={tenant}>{children}</TenantContext.Provider>;
 }
 
-/**
- * Hook to access tenant context
- * Returns null if no tenant (main site)
- */
 export function useTenant(): ClientTenantConfig | null {
   return useContext(TenantContext);
 }
 
-/**
- * Hook to access tenant context (throws if no tenant)
- * Use this when you know you're on a tenant subdomain
- */
 export function useRequiredTenant(): ClientTenantConfig {
   const tenant = useContext(TenantContext);
-  if (!tenant) {
-    throw new Error('useRequiredTenant must be used on a tenant subdomain');
-  }
+  if (!tenant) throw new Error('App config missing');
   return tenant;
 }
 
-/**
- * Check if we're on the main site (no tenant)
- */
 export function useIsMainSite(): boolean {
   return useContext(TenantContext) === null;
 }

@@ -1,25 +1,18 @@
 /**
- * Tenant Resolver
+ * App Config Resolver (single-instance self-host)
  *
- * Resolves tenant from subdomain and provides tenant context.
- * Used by middleware and server components.
+ * In the original multi-tenant version this resolved a tenant from the
+ * request subdomain. In the self-hosted build there is only one instance,
+ * so everything is derived from env vars + a singleton AppSettings row.
+ *
+ * The old names (TenantContext / getTenantFromRequest) are preserved so
+ * existing callers don't need rewriting.
  */
 
-import { headers } from 'next/headers';
+import { cache } from 'react';
 import { prisma } from '@/lib/db/client';
-import { decryptFromString } from '@/lib/security/crypto';
-import { RESERVED_SUBDOMAINS } from '@/lib/validation';
-import type { Tenant, TenantHygraphConfig, TenantJiraConfig, TenantFeatures, TenantBranding } from '@/generated/prisma';
+import type { AppSettings } from '@/generated/prisma';
 
-// Tenant with all relations loaded
-export interface TenantWithConfig extends Tenant {
-  hygraphConfig: TenantHygraphConfig | null;
-  jiraConfig: TenantJiraConfig | null;
-  features: TenantFeatures | null;
-  branding: TenantBranding | null;
-}
-
-// Decrypted tenant config for use in app
 export interface TenantContext {
   id: string;
   slug: string;
@@ -51,169 +44,106 @@ export interface TenantContext {
     logoUrl: string | null;
     faviconUrl: string | null;
     primaryColor: string | null;
-    theme: string | null;  // Theme ID: dark, light, spooky, arctic, dusk, ember, twilight, pastel, oceanic
+    theme: string | null;
     customDomain: string | null;
   } | null;
   subscriptionActive: boolean;
 }
 
-/**
- * Extract subdomain from hostname
- */
-export function extractSubdomain(hostname: string): string | null {
-  // Handle localhost development
-  if (hostname.includes('localhost')) {
-    // For local dev, use query param via middleware header
-    return null;
-  }
+const SINGLETON_ID = 'default';
 
-  // Extract subdomain from hostname
-  // e.g., "acme.helpportal.app" → "acme"
-  // e.g., "www.helpportal.app" → null (main site)
-  const parts = hostname.split('.');
-
-  // Need at least 3 parts for subdomain (sub.domain.tld)
-  if (parts.length >= 3) {
-    const subdomain = parts[0];
-
-    // Ignore common non-tenant subdomains
-    if (['www', 'app', 'api', 'admin', 'mail', 'smtp'].includes(subdomain)) {
-      return null;
-    }
-
-    return subdomain;
-  }
-
-  return null;
-}
+const DEFAULT_SETTINGS: Omit<AppSettings, 'createdAt' | 'updatedAt'> = {
+  id: SINGLETON_ID,
+  logoUrl: null,
+  faviconUrl: null,
+  primaryColor: null,
+  theme: 'dark',
+  articlesEnabled: true,
+  servicesEnabled: true,
+  ticketsEnabled: true,
+  discordLoginEnabled: true,
+  tipsEnabled: false,
+  showServerIdField: false,
+  showDiscordUserIdField: false,
+};
 
 /**
- * Get tenant from database by slug
+ * Fetch the singleton AppSettings row (cached per request).
+ * Returns defaults (without persisting) if the row does not yet exist,
+ * so reads never fail during initial setup.
  */
-export async function getTenantBySlug(slug: string): Promise<TenantWithConfig | null> {
+export const getAppSettings = cache(async (): Promise<AppSettings> => {
   try {
-    return await prisma.tenant.findUnique({
-      where: { slug },
-      include: {
-        hygraphConfig: true,
-        jiraConfig: true,
-        features: true,
-        branding: true,
-      },
-    });
+    const existing = await prisma.appSettings.findUnique({ where: { id: SINGLETON_ID } });
+    if (existing) return existing;
   } catch {
-    console.error('[Tenant] Error fetching tenant');
-    return null;
+    // Table may not exist yet (pre-migrate). Fall through to defaults.
   }
+  const now = new Date();
+  return { ...DEFAULT_SETTINGS, createdAt: now, updatedAt: now };
+});
+
+/**
+ * Upsert the singleton AppSettings row.
+ */
+export async function updateAppSettings(
+  data: Partial<Omit<AppSettings, 'id' | 'createdAt' | 'updatedAt'>>
+): Promise<AppSettings> {
+  return prisma.appSettings.upsert({
+    where: { id: SINGLETON_ID },
+    update: data,
+    create: { id: SINGLETON_ID, ...data },
+  });
 }
 
 /**
- * Get tenant from request headers (set by middleware)
+ * Build a TenantContext from env vars + AppSettings.
+ * Always returns a context — there is only ever one instance.
  */
-export async function getTenantFromRequest(): Promise<TenantContext | null> {
-  const headersList = await headers();
-  const slug = headersList.get('x-tenant-slug');
+export const getTenantFromRequest = cache(async (): Promise<TenantContext | null> => {
+  const settings = await getAppSettings();
 
-  if (!slug) {
-    return null;
-  }
+  const hygraphEndpoint = process.env.HYGRAPH_ENDPOINT || null;
+  const hygraphToken = process.env.HYGRAPH_TOKEN || null;
+  const hygraph = hygraphEndpoint ? { endpoint: hygraphEndpoint, token: hygraphToken } : null;
 
-  const tenant = await getTenantBySlug(slug);
-
-  if (!tenant || tenant.status !== 'ACTIVE') {
-    return null;
-  }
-
-  // Self-hosted single-user: no subscription concept, access is always granted.
-  return transformTenantToContext(tenant, true);
-}
-
-/**
- * Transform database tenant to context with decrypted values
- */
-export function transformTenantToContext(tenant: TenantWithConfig, subscriptionActive = true): TenantContext {
-  // Decrypt Hygraph config if present
-  let hygraph: TenantContext['hygraph'] = null;
-  if (tenant.hygraphConfig) {
-    try {
-      const endpoint = decryptFromString(tenant.hygraphConfig.endpoint);
-      const token = tenant.hygraphConfig.token
-        ? decryptFromString(tenant.hygraphConfig.token)
-        : null;
-      hygraph = { endpoint, token };
-    } catch {
-      console.error('[Tenant] Failed to decrypt Hygraph config for:', tenant.slug);
-    }
-  }
-
-  // Jira config (tokens not decrypted here - done when needed)
-  let jira: TenantContext['jira'] = null;
-  if (tenant.jiraConfig) {
-    jira = {
-      connected: tenant.jiraConfig.connected,
-      cloudId: tenant.jiraConfig.cloudId,
-      cloudUrl: tenant.jiraConfig.cloudUrl,
-      serviceDeskId: tenant.jiraConfig.serviceDeskId,
-      requestTypeId: tenant.jiraConfig.requestTypeId,
-      projectKey: tenant.jiraConfig.projectKey,
-    };
-  }
-
-  // Features with defaults
-  const features = tenant.features ?? {
-    articlesEnabled: true,
-    servicesEnabled: true,
-    ticketsEnabled: true,
-    discordLoginEnabled: true,
-    tipsEnabled: false,
-    showServerIdField: false,
-    showDiscordUserIdField: false,
-  };
+  const jiraUrl = process.env.JIRA_URL || null;
+  const jiraConnected = !!(jiraUrl && process.env.JIRA_API_TOKEN && process.env.JIRA_EMAIL);
+  const jira = jiraUrl
+    ? {
+        connected: jiraConnected,
+        cloudId: null,
+        cloudUrl: jiraUrl,
+        serviceDeskId: process.env.JIRA_SERVICE_DESK_ID || null,
+        requestTypeId: process.env.JIRA_REQUEST_TYPE_ID || null,
+        projectKey: process.env.JIRA_PROJECT_KEY || null,
+      }
+    : null;
 
   return {
-    id: tenant.id,
-    slug: tenant.slug,
-    name: tenant.name,
-    status: tenant.status,
-    plan: tenant.plan,
+    id: settings.id,
+    slug: SINGLETON_ID,
+    name: process.env.APP_NAME || 'Support Portal',
+    status: 'ACTIVE',
+    plan: 'SELFHOST',
     hygraph,
     jira,
     features: {
-      articlesEnabled: features.articlesEnabled,
-      servicesEnabled: features.servicesEnabled,
-      ticketsEnabled: features.ticketsEnabled,
-      discordLoginEnabled: features.discordLoginEnabled,
-      tipsEnabled: features.tipsEnabled,
-      showServerIdField: features.showServerIdField,
-      showDiscordUserIdField: features.showDiscordUserIdField,
+      articlesEnabled: settings.articlesEnabled,
+      servicesEnabled: settings.servicesEnabled,
+      ticketsEnabled: settings.ticketsEnabled,
+      discordLoginEnabled: settings.discordLoginEnabled,
+      tipsEnabled: settings.tipsEnabled,
+      showServerIdField: settings.showServerIdField,
+      showDiscordUserIdField: settings.showDiscordUserIdField,
     },
-    branding: tenant.branding
-      ? {
-          logoUrl: tenant.branding.logoUrl,
-          faviconUrl: tenant.branding.faviconUrl,
-          primaryColor: tenant.branding.primaryColor,
-          theme: tenant.branding.theme,
-          customDomain: tenant.branding.customDomain,
-        }
-      : null,
-    subscriptionActive,
+    branding: {
+      logoUrl: settings.logoUrl,
+      faviconUrl: settings.faviconUrl,
+      primaryColor: settings.primaryColor,
+      theme: settings.theme,
+      customDomain: null,
+    },
+    subscriptionActive: true,
   };
-}
-
-/**
- * Check if a slug is available for registration
- */
-export async function isSlugAvailable(slug: string): Promise<boolean> {
-  if (RESERVED_SUBDOMAINS.includes(slug.toLowerCase())) {
-    return false;
-  }
-
-  // Check database
-  const existing = await prisma.tenant.findUnique({
-    where: { slug },
-    select: { id: true },
-  });
-
-  return !existing;
-}
-
+});
