@@ -2,7 +2,9 @@
 
 ## Project Overview
 
-Multi-tenant SaaS support portal (Next.js 16 + React 19 + TypeScript + Tailwind CSS 4). Discord OAuth, Prisma/PostgreSQL, Hygraph CMS, Stripe payments, Discord.js bot, Jira Service Desk integration. Subdomains via middleware for tenant isolation.
+Single-user self-hostable support portal (Next.js 16 + React 19 + TypeScript + Tailwind CSS 4). Discord/Google/GitHub OAuth, Prisma/SQLite, Hygraph CMS (optional), Jira Service Desk (optional). Deployed as a single Docker container. Owner-admin is identified via `DISCORD_OWNER_ID` env var.
+
+Forked and trimmed from a multi-tenant SaaS codebase; the security checklist below predates the trim and some items are no longer applicable (e.g. subdomain routing, Stripe webhooks, Discord bot). Verify against current code before relying on a checklist item.
 
 ---
 
