@@ -22,26 +22,20 @@ interface HygraphStatus {
 
 interface JiraStatus {
   configured: boolean;
-  authMode: string | null;
-  cloudUrl: string | null;
+  domain: string | null;
+  email: string | null;
   serviceDeskId: string | null;
   requestTypeId: string | null;
   projectKey: string | null;
-  projectId: string | null;
   connectedAt: string | null;
+  managedByEnv: boolean;
 }
 
-interface JiraProject {
+interface ServiceDesk {
   id: string;
-  key: string;
-  name: string;
-  style: string;
-}
-
-interface JiraRequestType {
-  id: string;
-  name: string;
-  description: string;
+  projectKey: string;
+  projectName: string;
+  requestTypes: { id: string; name: string }[];
 }
 
 async function getCsrf(): Promise<string> {
@@ -123,14 +117,21 @@ export default function IntegrationsPage() {
   const [hygraphSaving, setHygraphSaving] = useState(false);
   const [hygraphSecret, setHygraphSecret] = useState<string | null>(null);
 
-  // Jira project/request-type selection (after OAuth connect)
-  const [jiraProjects, setJiraProjects] = useState<JiraProject[] | null>(null);
-  const [loadingJiraProjects, setLoadingJiraProjects] = useState(false);
-  const [jiraRequestTypes, setJiraRequestTypes] = useState<JiraRequestType[] | null>(null);
-  const [jiraSelectedProjectKey, setJiraSelectedProjectKey] = useState<string | null>(null);
-  const [jiraSelectedServiceDeskId, setJiraSelectedServiceDeskId] = useState<string | null>(null);
-  const [jiraSelectedRequestTypeId, setJiraSelectedRequestTypeId] = useState<string | null>(null);
-  const [jiraSavingSelection, setJiraSavingSelection] = useState(false);
+  // Jira form
+  const [jiraOpen, setJiraOpen] = useState(false);
+  const [jiraForm, setJiraForm] = useState({
+    jiraUrl: '',
+    email: '',
+    apiToken: '',
+    serviceDeskId: '',
+    requestTypeId: '',
+    projectKey: '',
+  });
+  const [jiraValidating, setJiraValidating] = useState(false);
+  const [jiraValidated, setJiraValidated] = useState(false);
+  const [jiraSaving, setJiraSaving] = useState(false);
+  const [serviceDesks, setServiceDesks] = useState<ServiceDesk[]>([]);
+  const [loadingServiceDesks, setLoadingServiceDesks] = useState(false);
 
   const fetchStatuses = useCallback(async () => {
     try {
@@ -150,42 +151,6 @@ export default function IntegrationsPage() {
   useEffect(() => {
     fetchStatuses();
   }, [fetchStatuses]);
-
-  // Surface OAuth callback outcomes via ?jira=connected / ?jira_error=...
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const connected = params.get('jira');
-    const jiraError = params.get('jira_error');
-    if (connected === 'connected') {
-      setSuccess('Jira connected. Pick a project to route tickets to.');
-    } else if (jiraError) {
-      setError(jiraError);
-    }
-    if (connected || jiraError) {
-      const clean = window.location.pathname;
-      window.history.replaceState({}, '', clean);
-    }
-  }, []);
-
-  // When Jira is connected but no project picked yet, fetch the project list.
-  useEffect(() => {
-    if (!jira?.configured) return;
-    if (jira.projectKey) return;
-    if (jiraProjects !== null) return;
-    (async () => {
-      setLoadingJiraProjects(true);
-      try {
-        const res = await fetch('/api/dashboard/integrations/jira/projects');
-        const data = await res.json();
-        if (res.ok) setJiraProjects(data.projects || []);
-        else setError(data.error || 'Failed to load Jira projects');
-      } catch {
-        setError('Failed to load Jira projects');
-      } finally {
-        setLoadingJiraProjects(false);
-      }
-    })();
-  }, [jira, jiraProjects]);
 
   // ==========================================
   // Hygraph actions
@@ -252,74 +217,89 @@ export default function IntegrationsPage() {
   };
 
   // ==========================================
-  // Jira actions (OAuth flow)
+  // Jira actions
   // ==========================================
 
-  const connectJira = () => {
-    window.location.href = '/api/auth/atlassian';
-  };
-
-  const loadRequestTypes = async (projectKey: string) => {
-    setJiraRequestTypes(null);
-    setJiraSelectedServiceDeskId(null);
+  const validateJira = async (): Promise<boolean> => {
+    setJiraValidating(true);
+    setError(null);
     try {
-      const res = await fetch(
-        `/api/dashboard/integrations/jira/projects/${encodeURIComponent(projectKey)}`
-      );
+      const csrf = await getCsrf();
+      const res = await fetch('/api/dashboard/integrations/jira/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({
+          jiraUrl: jiraForm.jiraUrl,
+          email: jiraForm.email,
+          apiToken: jiraForm.apiToken,
+        }),
+      });
       const data = await res.json();
-      if (res.ok) {
-        setJiraRequestTypes(data.requestTypes || []);
-        setJiraSelectedServiceDeskId(data.serviceDeskId || null);
-      } else {
-        setError(data.error || 'Failed to load request types');
+      if (!data.valid) {
+        setError(data.error || 'Invalid credentials');
+        return false;
       }
+      setJiraValidated(true);
+      return true;
     } catch {
-      setError('Failed to load request types');
+      setError('Validation failed');
+      return false;
+    } finally {
+      setJiraValidating(false);
     }
   };
 
-  const saveJiraSelection = async () => {
-    if (!jiraSelectedProjectKey || !jiraSelectedServiceDeskId) return;
-    const project = jiraProjects?.find((p) => p.key === jiraSelectedProjectKey);
-    setJiraSavingSelection(true);
+  const loadServiceDesks = async () => {
+    setLoadingServiceDesks(true);
+    try {
+      // Persist creds first so service-desks endpoint can use them
+      const csrf = await getCsrf();
+      await fetch('/api/dashboard/integrations/jira', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify(jiraForm),
+      });
+      const res = await fetch('/api/dashboard/integrations/jira/service-desks');
+      const data = await res.json();
+      if (res.ok) setServiceDesks(data.serviceDesks || []);
+    } catch {
+      // ignore — dropdown just won't populate
+    } finally {
+      setLoadingServiceDesks(false);
+    }
+  };
+
+  const saveJira = async () => {
+    setJiraSaving(true);
     setError(null);
     setSuccess(null);
     try {
       const csrf = await getCsrf();
       const res = await fetch('/api/dashboard/integrations/jira', {
-        method: 'PATCH',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-        body: JSON.stringify({
-          projectKey: jiraSelectedProjectKey,
-          projectId: project?.id || null,
-          serviceDeskId: jiraSelectedServiceDeskId,
-          requestTypeId: jiraSelectedRequestTypeId || null,
-        }),
+        body: JSON.stringify(jiraForm),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Failed to save selection');
-      }
-      setSuccess('Jira project saved');
-      setJiraProjects(null);
-      setJiraRequestTypes(null);
-      setJiraSelectedProjectKey(null);
-      setJiraSelectedServiceDeskId(null);
-      setJiraSelectedRequestTypeId(null);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save');
+      setSuccess('Jira connected');
+      setJiraOpen(false);
+      setJiraValidated(false);
+      setServiceDesks([]);
+      setJiraForm({
+        jiraUrl: '',
+        email: '',
+        apiToken: '',
+        serviceDeskId: '',
+        requestTypeId: '',
+        projectKey: '',
+      });
       fetchStatuses();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to save selection');
+      setError(e instanceof Error ? e.message : 'Failed to save');
     } finally {
-      setJiraSavingSelection(false);
+      setJiraSaving(false);
     }
-  };
-
-  const changeJiraProject = () => {
-    setJiraProjects(null);
-    setJiraRequestTypes(null);
-    setJiraSelectedProjectKey(null);
-    setJiraSelectedServiceDeskId(null);
-    setJiraSelectedRequestTypeId(null);
   };
 
   const disconnectJira = async () => {
@@ -333,9 +313,6 @@ export default function IntegrationsPage() {
       });
       if (!res.ok) throw new Error('Failed to disconnect');
       setSuccess('Jira disconnected');
-      setJiraProjects(null);
-      setJiraRequestTypes(null);
-      setJiraSelectedProjectKey(null);
       fetchStatuses();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed');
@@ -355,8 +332,9 @@ export default function IntegrationsPage() {
     );
   }
 
-  const projectPicked = jira?.configured && jira.projectKey;
-  const pickingProject = jira?.configured && !jira.projectKey;
+  const selectedSd = serviceDesks.find(
+    (sd) => sd.id === jiraForm.serviceDeskId
+  );
 
   return (
     <div>
@@ -517,17 +495,13 @@ export default function IntegrationsPage() {
               Jira Service Desk
             </h2>
             <p className="text-sm text-[var(--text-secondary)] mt-1">
-              Ticket submissions are filed as Jira service requests via Atlassian OAuth.
+              Ticket submissions are filed as Jira service requests.
             </p>
           </div>
           <div>
-            {projectPicked ? (
+            {jira?.configured ? (
               <span className="px-2 py-1 text-xs bg-green-500/20 text-green-300 rounded">
                 Connected
-              </span>
-            ) : pickingProject ? (
-              <span className="px-2 py-1 text-xs bg-amber-500/20 text-amber-300 rounded">
-                Pick a project
               </span>
             ) : (
               <span className="px-2 py-1 text-xs bg-[var(--bg-tertiary)] text-[var(--text-muted)] rounded">
@@ -537,47 +511,58 @@ export default function IntegrationsPage() {
           </div>
         </div>
 
-        {/* Not connected — show connect button */}
-        {!jira?.configured && (
-          <button
-            onClick={connectJira}
-            className="px-4 py-2 text-sm bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition"
-          >
-            Connect to Jira
-          </button>
+        {jira?.managedByEnv && (
+          <p className="text-xs text-[var(--text-muted)] mb-4">
+            Currently sourced from <code>JIRA_*</code> env vars. Saving here overrides those.
+          </p>
         )}
 
-        {/* Connected, project already picked — show summary */}
-        {projectPicked && jira && (
+        {jira?.configured && !jiraOpen && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
               <p className="text-[var(--text-secondary)]">
-                <span className="text-[var(--text-muted)]">Site:</span>{' '}
-                <code className="text-xs">{jira.cloudUrl}</code>
+                <span className="text-[var(--text-muted)]">Domain:</span>{' '}
+                <code className="text-xs">{jira.domain}</code>
               </p>
               <p className="text-[var(--text-secondary)]">
-                <span className="text-[var(--text-muted)]">Project:</span>{' '}
-                <code className="text-xs">{jira.projectKey}</code>
+                <span className="text-[var(--text-muted)]">Email:</span>{' '}
+                <code className="text-xs">{jira.email}</code>
               </p>
+              {jira.serviceDeskId && (
+                <p className="text-[var(--text-secondary)]">
+                  <span className="text-[var(--text-muted)]">Service Desk ID:</span>{' '}
+                  <code className="text-xs">{jira.serviceDeskId}</code>
+                </p>
+              )}
               {jira.requestTypeId && (
                 <p className="text-[var(--text-secondary)]">
                   <span className="text-[var(--text-muted)]">Request Type ID:</span>{' '}
                   <code className="text-xs">{jira.requestTypeId}</code>
                 </p>
               )}
+              {jira.projectKey && (
+                <p className="text-[var(--text-secondary)]">
+                  <span className="text-[var(--text-muted)]">Project Key:</span>{' '}
+                  <code className="text-xs">{jira.projectKey}</code>
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap gap-2 pt-3 border-t border-white/[0.06]">
               <button
-                onClick={changeJiraProject}
+                onClick={() => {
+                  setJiraForm({
+                    jiraUrl: jira.domain || '',
+                    email: jira.email || '',
+                    apiToken: '',
+                    serviceDeskId: jira.serviceDeskId || '',
+                    requestTypeId: jira.requestTypeId || '',
+                    projectKey: jira.projectKey || '',
+                  });
+                  setJiraOpen(true);
+                }}
                 className="px-3 py-1.5 text-sm bg-[var(--bg-tertiary)] hover:bg-white/5 text-[var(--text-primary)] rounded-lg transition"
               >
-                Change project
-              </button>
-              <button
-                onClick={connectJira}
-                className="px-3 py-1.5 text-sm bg-[var(--bg-tertiary)] hover:bg-white/5 text-[var(--text-primary)] rounded-lg transition"
-              >
-                Reconnect
+                Update credentials
               </button>
               <button
                 onClick={disconnectJira}
@@ -589,104 +574,179 @@ export default function IntegrationsPage() {
           </div>
         )}
 
-        {/* Connected, no project yet — project picker */}
-        {(pickingProject || (projectPicked && jiraProjects !== null)) && (
-          <div className="space-y-4 pt-4 border-t border-white/[0.06]">
-            <p className="text-sm text-[var(--text-secondary)]">
-              Connected to <code className="text-xs">{jira?.cloudUrl}</code>. Pick the Service Management project to route tickets to.
-            </p>
+        {!jira?.configured && !jiraOpen && (
+          <button
+            onClick={() => setJiraOpen(true)}
+            className="px-4 py-2 text-sm bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition"
+          >
+            Connect Jira
+          </button>
+        )}
 
+        {jiraOpen && (
+          <div className="space-y-4 pt-4 border-t border-white/[0.06]">
             <div>
               <label className="block text-sm text-[var(--text-secondary)] mb-1">
-                Project
+                Jira URL
               </label>
-              {loadingJiraProjects ? (
-                <p className="text-xs text-[var(--text-muted)]">Loading projects…</p>
-              ) : jiraProjects && jiraProjects.length > 0 ? (
-                <select
-                  value={jiraSelectedProjectKey || ''}
-                  onChange={(e) => {
-                    const key = e.target.value;
-                    setJiraSelectedProjectKey(key || null);
-                    setJiraSelectedRequestTypeId(null);
-                    if (key) loadRequestTypes(key);
-                    else {
-                      setJiraRequestTypes(null);
-                      setJiraSelectedServiceDeskId(null);
-                    }
-                  }}
-                  className="w-full px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg text-sm text-[var(--text-primary)]"
+              <input
+                type="text"
+                value={jiraForm.jiraUrl}
+                onChange={(e) => {
+                  setJiraForm((f) => ({ ...f, jiraUrl: e.target.value }));
+                  setJiraValidated(false);
+                }}
+                placeholder="yoursite.atlassian.net"
+                className="w-full px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[var(--text-secondary)] mb-1">
+                Email
+              </label>
+              <input
+                type="email"
+                value={jiraForm.email}
+                onChange={(e) => {
+                  setJiraForm((f) => ({ ...f, email: e.target.value }));
+                  setJiraValidated(false);
+                }}
+                placeholder="you@example.com"
+                className="w-full px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[var(--text-secondary)] mb-1">
+                API token{' '}
+                <a
+                  href="https://id.atlassian.com/manage-profile/security/api-tokens"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs text-[var(--accent-primary)] hover:underline"
                 >
-                  <option value="">Select a project…</option>
-                  {jiraProjects.map((p) => (
-                    <option key={p.id} value={p.key}>
-                      {p.name} ({p.key})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)]">
-                  No Service Management projects found. Make sure you granted access to one during the OAuth flow.
-                </p>
-              )}
+                  Create one →
+                </a>
+              </label>
+              <input
+                type="password"
+                value={jiraForm.apiToken}
+                onChange={(e) => {
+                  setJiraForm((f) => ({ ...f, apiToken: e.target.value }));
+                  setJiraValidated(false);
+                }}
+                placeholder="ATATT3xFfG…"
+                className="w-full px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
+              />
             </div>
 
-            {jiraSelectedProjectKey && jiraRequestTypes && (
-              <div>
-                <label className="block text-sm text-[var(--text-secondary)] mb-1">
-                  Request type
-                </label>
-                <select
-                  value={jiraSelectedRequestTypeId || ''}
-                  onChange={(e) =>
-                    setJiraSelectedRequestTypeId(e.target.value || null)
-                  }
-                  className="w-full px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg text-sm text-[var(--text-primary)]"
-                >
-                  <option value="">Default (first available)</option>
-                  {jiraRequestTypes.map((rt) => (
-                    <option key={rt.id} value={rt.id}>
-                      {rt.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <div className="flex gap-2">
+            {!jiraValidated && (
               <button
-                onClick={saveJiraSelection}
+                onClick={async () => {
+                  const ok = await validateJira();
+                  if (ok) await loadServiceDesks();
+                }}
                 disabled={
-                  jiraSavingSelection ||
-                  !jiraSelectedProjectKey ||
-                  !jiraSelectedServiceDeskId
+                  jiraValidating ||
+                  !jiraForm.jiraUrl ||
+                  !jiraForm.email ||
+                  !jiraForm.apiToken
                 }
                 className="px-4 py-2 text-sm bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white rounded-lg transition"
               >
-                {jiraSavingSelection ? 'Saving…' : 'Save project'}
+                {jiraValidating ? 'Testing…' : 'Test connection'}
               </button>
-              {projectPicked && (
-                <button
-                  onClick={() => {
-                    setJiraProjects(null);
-                    setJiraRequestTypes(null);
-                    setJiraSelectedProjectKey(null);
-                    setJiraSelectedServiceDeskId(null);
-                    setJiraSelectedRequestTypeId(null);
-                    fetchStatuses();
-                  }}
-                  className="px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg transition"
-                >
-                  Cancel
-                </button>
-              )}
+            )}
+
+            {jiraValidated && (
+              <>
+                <SuccessBanner text="Connection verified. Pick a service desk to route tickets to." />
+
+                <div>
+                  <label className="block text-sm text-[var(--text-secondary)] mb-1">
+                    Service desk
+                  </label>
+                  {loadingServiceDesks ? (
+                    <p className="text-xs text-[var(--text-muted)]">Loading…</p>
+                  ) : (
+                    <select
+                      value={jiraForm.serviceDeskId}
+                      onChange={(e) => {
+                        const sd = serviceDesks.find((s) => s.id === e.target.value);
+                        setJiraForm((f) => ({
+                          ...f,
+                          serviceDeskId: e.target.value,
+                          projectKey: sd?.projectKey || '',
+                          requestTypeId: '',
+                        }));
+                      }}
+                      className="w-full px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg text-sm text-[var(--text-primary)]"
+                    >
+                      <option value="">Select a service desk…</option>
+                      {serviceDesks.map((sd) => (
+                        <option key={sd.id} value={sd.id}>
+                          {sd.projectName} ({sd.projectKey})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                {selectedSd && (
+                  <div>
+                    <label className="block text-sm text-[var(--text-secondary)] mb-1">
+                      Request type
+                    </label>
+                    <select
+                      value={jiraForm.requestTypeId}
+                      onChange={(e) =>
+                        setJiraForm((f) => ({ ...f, requestTypeId: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg text-sm text-[var(--text-primary)]"
+                    >
+                      <option value="">Default (first available)</option>
+                      {selectedSd.requestTypes.map((rt) => (
+                        <option key={rt.id} value={rt.id}>
+                          {rt.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <button
+                    onClick={saveJira}
+                    disabled={jiraSaving || !jiraForm.serviceDeskId}
+                    className="px-4 py-2 text-sm bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white rounded-lg transition"
+                  >
+                    {jiraSaving ? 'Saving…' : 'Save integration'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setJiraOpen(false);
+                      setJiraValidated(false);
+                      setServiceDesks([]);
+                      setError(null);
+                    }}
+                    className="px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg transition"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            )}
+
+            {!jiraValidated && (
               <button
-                onClick={disconnectJira}
-                className="ml-auto px-3 py-2 text-sm text-red-300 hover:bg-red-500/10 rounded-lg transition"
+                onClick={() => {
+                  setJiraOpen(false);
+                  setError(null);
+                }}
+                className="ml-2 px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg transition"
               >
-                Disconnect
+                Cancel
               </button>
-            </div>
+            )}
           </div>
         )}
       </FloatingPanel>

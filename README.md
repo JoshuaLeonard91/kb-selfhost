@@ -46,23 +46,7 @@ Both Hygraph and Jira credentials can be configured either via env vars or from 
 
 ---
 
-## 3. Create an Atlassian OAuth app (only if you want Jira ticketing)
-
-Jira Service Management is optional — without it, tickets still submit successfully but return a `MOCK-xxxx` key. To wire up real Jira, create an OAuth 2.0 (3LO) integration:
-
-1. Go to <https://developer.atlassian.com/console/myapps/> → **Create** → **OAuth 2.0 integration**.
-2. Open **Authorization** → **OAuth 2.0 (3LO)** → **Configure** and paste your callback URL:
-   - Local dev: `http://localhost:3000/api/auth/callback/atlassian`
-   - Production: `https://support.yourdomain.com/api/auth/callback/atlassian`
-3. Open **Permissions** → add the **Jira API** and **Jira Service Management API**, then grant these classic scopes:
-   - `offline_access`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-configuration`, `read:servicedesk-request`, `write:servicedesk-request`
-4. Open **Settings** → copy the **Client ID** and **Secret** into `ATLASSIAN_OAUTH_CLIENT_ID` / `ATLASSIAN_OAUTH_CLIENT_SECRET` in your `.env`.
-
-After boot, log in as the owner and click **Connect to Jira** on `/dashboard/integrations` — Atlassian handles the consent screen and the portal stores encrypted OAuth tokens in SQLite.
-
----
-
-## 4. Fill in `.env`
+## 3. Fill in `.env`
 
 ```bash
 cp .env.example .env
@@ -122,7 +106,7 @@ All dashboard-stored credentials are AES-256-GCM encrypted in SQLite before hitt
 
 ---
 
-## 5. Run it
+## 4. Run it
 
 ### Docker (recommended)
 
@@ -152,7 +136,7 @@ Open <http://localhost:3000>.
 
 ---
 
-## 6. Production deploy — $4 DigitalOcean droplet walkthrough
+## 5. Production deploy — $4 DigitalOcean droplet walkthrough
 
 1. **Create a droplet**: Basic, 1 vCPU / 512 MB / Ubuntu LTS.
 2. **Install Docker + Compose**:
@@ -212,7 +196,7 @@ Now backups are just `cp ./data/selfhost.db ...`.
 
 ---
 
-## 7. Security notes
+## 6. Security notes
 
 - **Owner gate**: Only the Discord account whose ID equals `DISCORD_OWNER_ID` can reach `/dashboard/*`. Any other authenticated user gets a 403. Discord OAuth enforces identity — an attacker can't fake the ID without compromising your Discord account.
 - **Cookies**: Session cookies use the `__Host-` prefix in production and are `HttpOnly`, `Secure`, `SameSite=Lax`. CSRF cookies are `SameSite=Strict` and bound to the session ID.
@@ -224,7 +208,7 @@ Now backups are just `cp ./data/selfhost.db ...`.
 
 ---
 
-## 8. Project layout
+## 7. Project layout
 
 ```
 prisma/
@@ -250,6 +234,6 @@ docker-entrypoint.sh     # runs prisma migrate deploy before starting the server
 
 ---
 
-## 9. License
+## 8. License
 
 MIT. See [LICENSE](./LICENSE).
