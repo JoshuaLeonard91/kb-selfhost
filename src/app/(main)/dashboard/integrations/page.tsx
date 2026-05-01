@@ -367,12 +367,12 @@ export default function IntegrationsPage() {
       {error && <ErrorBanner text={error} />}
       {success && <SuccessBanner text={success} />}
 
-      <SetupGuide title="Vercel database checklist">
+      <SetupGuide title="SQLite setup checklist">
         <ul className="list-disc pl-5 space-y-1">
-          <li><code>DATABASE_URL</code> should be the pooled Prisma Postgres URL.</li>
-          <li>Keep the direct URL from Prisma as <code>DIRECT_DATABASE_URL</code>, <code>DIRECT_PRISMA_DATABASE_URL</code>, or <code>DIRECT_POSTGRES_URL</code>.</li>
-          <li>Use <code>npm run vercel-build</code> as the Vercel build command so migrations run before deploy.</li>
-          <li>After changing Vercel env vars, redeploy before saving secrets here.</li>
+          <li><code>DATABASE_URL</code> should point to a writable SQLite file on persistent disk.</li>
+          <li>For production, prefer an absolute path such as <code>file:/var/lib/kb-selfhost/selfhost.db</code>.</li>
+          <li>Run <code>npm run migrate</code> after the first setup and after pulling schema changes.</li>
+          <li>After changing <code>.env</code>, restart the app before saving secrets here.</li>
           <li><code>ENCRYPTION_KEY</code> must be a stable 64-character hex string. Changing it makes stored secrets unreadable.</li>
         </ul>
       </SetupGuide>

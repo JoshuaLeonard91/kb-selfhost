@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { createSessionToken, createHandoffToken } from '@/lib/security/session';
+import { createSessionToken, SESSION_COOKIE_CONFIG } from '@/lib/security/session';
 import { logAuthAttempt } from '@/lib/security/logger';
 import { getProvider } from '@/lib/oauth/providers';
 import { prisma } from '@/lib/db/client';
@@ -42,6 +42,17 @@ function authErrorFromException(err: unknown): string {
   return 'Configuration';
 }
 
+function isValidCallbackUrl(callback: string): boolean {
+  if (!callback.startsWith('/')) return false;
+  if (callback.includes('://') || callback.startsWith('//')) return false;
+  if (callback.includes('\\') || callback.includes('\n') || callback.includes('\r')) return false;
+
+  const lower = callback.toLowerCase();
+  return !['javascript:', 'data:', 'vbscript:', 'file:'].some((scheme) =>
+    lower.includes(scheme)
+  );
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ provider: string }> }
@@ -67,7 +78,11 @@ export async function GET(
   let tenantOrigin = authBaseUrl;
   try {
     const parsed = new URL(rawTenantOrigin);
-    const isAllowed = parsed.hostname === appHostname || parsed.hostname === 'localhost';
+    const isSafeProtocol = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    const isAllowed =
+      isSafeProtocol &&
+      (parsed.hostname === appHostname ||
+        (process.env.NODE_ENV !== 'production' && parsed.hostname === 'localhost'));
     if (isAllowed) {
       tenantOrigin = rawTenantOrigin;
     }
@@ -216,9 +231,8 @@ export async function GET(
     let userId = extractedUser.providerId;
 
     try {
-      // Find or create User + OAuthIdentity. If the local DB is unavailable,
-      // continue with a provider-ID session so OAuth still works on read-only
-      // serverless hosts such as Vercel.
+      // Find or create User + OAuthIdentity. If the local DB is temporarily
+      // unavailable, continue with a provider-ID session for public routes.
       const existingIdentity = await prisma.oAuthIdentity.findUnique({
         where: {
           provider_providerId: {
@@ -292,15 +306,16 @@ export async function GET(
       details: { username: extractedUser.username },
     });
 
-    // Create short-lived handoff token
-    const handoffToken = createHandoffToken(sessionToken);
+    const safeCallbackUrl = isValidCallbackUrl(callbackUrl) ? callbackUrl : '/support';
+    const response = NextResponse.redirect(new URL(safeCallbackUrl, tenantOrigin));
 
-    // Redirect to subdomain's set-session endpoint
-    const setSessionUrl = new URL('/api/auth/set-session', tenantOrigin);
-    setSessionUrl.searchParams.set('token', handoffToken);
-    setSessionUrl.searchParams.set('callback', callbackUrl);
-
-    const response = NextResponse.redirect(setSessionUrl.toString());
+    response.cookies.set(SESSION_COOKIE_CONFIG.name, sessionToken, {
+      httpOnly: SESSION_COOKIE_CONFIG.httpOnly,
+      secure: SESSION_COOKIE_CONFIG.secure,
+      sameSite: SESSION_COOKIE_CONFIG.sameSite,
+      path: SESSION_COOKIE_CONFIG.path,
+      maxAge: SESSION_COOKIE_CONFIG.maxAge,
+    });
 
     // Clear OAuth state cookies (single-instance: no cross-subdomain cookie)
     const deleteOptions = {

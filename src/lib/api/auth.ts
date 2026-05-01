@@ -3,7 +3,7 @@
  *
  * `requireAuth` — any authenticated user.
  * `requireOwner` — owner only (session.id matches env DISCORD_OWNER_ID,
- *   or DISCORD_OWNER_ID is unset in non-production).
+ *   or the linked User.discordId matches env DISCORD_OWNER_ID).
  *
  * `requireTenantOwner` and `requireSubscribedTenantOwner` are aliases kept
  * so existing dashboard routes compile without edits.
@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticated, getSession } from '@/lib/auth';
 import { validateCsrfRequest } from '@/lib/security/csrf';
-import { prisma } from '@/lib/db/client';
+import { checkOwnerSession } from '@/lib/security/owner';
 import type { SessionUser } from '@/types';
 
 export const securityHeaders = {
@@ -67,41 +67,23 @@ export async function requireAuth(request?: NextRequest): Promise<AuthResult> {
 
 /**
  * Owner check — compares the session's Discord ID against DISCORD_OWNER_ID.
- * In non-production with no owner configured, falls back to any authenticated user
- * so local dev works without setting the env var.
+ * If no owner is configured, dashboard access is unavailable.
  */
 export async function requireOwner(request?: NextRequest): Promise<TenantAuthResult> {
   const authResult = await requireAuth(request);
   if ('response' in authResult) return authResult;
 
   const { session } = authResult;
-  const ownerId = process.env.DISCORD_OWNER_ID?.trim();
+  const ownerCheck = await checkOwnerSession(session);
 
-  if (!ownerId) {
-    if (process.env.NODE_ENV === 'production') {
-      return { response: errorResponse('Owner not configured', 503) };
-    }
-    return { session, tenant: OWNER_TENANT };
-  }
-
-  if (session.provider === 'discord' && session.providerAccountId === ownerId) {
-    return { session, tenant: OWNER_TENANT };
-  }
-
-  // Look up the user's Discord ID. Owner identity is the Discord snowflake,
-  // not the internal User.id (which changes across deployments).
-  let user: { discordId: string | null } | null = null;
-  try {
-    user = await prisma.user.findUnique({
-      where: { id: session.id },
-      select: { discordId: true },
-    });
-  } catch (err) {
-    console.error('[Auth] Owner lookup failed:', err);
+  if (ownerCheck.lookupFailed) {
     return { response: errorResponse('Owner lookup unavailable', 503) };
   }
 
-  if (!user?.discordId || user.discordId !== ownerId) {
+  if (!ownerCheck.allowed) {
+    if (!process.env.DISCORD_OWNER_ID?.trim()) {
+      return { response: errorResponse('Owner not configured', 503) };
+    }
     return { response: errorResponse('Forbidden', 403) };
   }
 

@@ -79,14 +79,16 @@ export function UserMenu() {
 
           {/* Menu items */}
           <div className="p-2">
-            <Link
-              href="/dashboard"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-3 px-3 py-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors"
-            >
-              <SquaresFour size={16} weight="duotone" />
-              <span>Dashboard</span>
-            </Link>
+            {user.isOwner && (
+              <Link
+                href="/dashboard"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-3 px-3 py-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors"
+              >
+                <SquaresFour size={16} weight="duotone" />
+                <span>Dashboard</span>
+              </Link>
+            )}
             <Link
               href="/support/ticket"
               onClick={() => setIsOpen(false)}

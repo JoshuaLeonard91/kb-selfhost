@@ -66,6 +66,7 @@ export interface SafeUser {
   displayName: string;
   avatarUrl?: string;
   provider?: string;
+  isOwner?: boolean;
   isAuthenticated: boolean;
 }
 
@@ -114,6 +115,7 @@ export function sanitizeUserResponse(user: {
   avatar?: string;
   avatarUrl?: string;
   provider?: string;
+  isOwner?: boolean;
   id?: string;
 } | null): SafeUser | null {
   if (!user) return null;
@@ -122,6 +124,7 @@ export function sanitizeUserResponse(user: {
     displayName: user.displayName || user.username || 'User',
     avatarUrl: user.avatarUrl || user.avatar,
     provider: user.provider,
+    isOwner: user.isOwner === true,
     isAuthenticated: true,
   };
 }

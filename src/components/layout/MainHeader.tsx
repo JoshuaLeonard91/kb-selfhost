@@ -65,6 +65,7 @@ export function MainHeader({ siteName }: MainHeaderProps) {
   const isSignupPage = pathname === '/signup';
   const isOnboardingPage = pathname === '/onboarding';
   const isDashboardPage = pathname.startsWith('/dashboard');
+  const signInCallback = pathname.startsWith('/support') || pathname === '/contact' ? pathname : '/support';
 
   const renderActionButton = () => {
     if (isSignupPage || isOnboardingPage || isDashboardPage) {
@@ -97,14 +98,18 @@ export function MainHeader({ siteName }: MainHeaderProps) {
 
           {showUserMenu && (
             <div className="absolute right-0 mt-2 w-48 bg-[#1a1a2e] border border-white/10 rounded-lg shadow-lg py-1 z-50">
-              <Link
-                href="/dashboard"
-                onClick={() => setShowUserMenu(false)}
-                className="block px-4 py-2 text-sm text-white/80 hover:bg-white/5 hover:text-white"
-              >
-                Dashboard
-              </Link>
-              <hr className="my-1 border-white/10" />
+              {user.isOwner && (
+                <>
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setShowUserMenu(false)}
+                    className="block px-4 py-2 text-sm text-white/80 hover:bg-white/5 hover:text-white"
+                  >
+                    Dashboard
+                  </Link>
+                  <hr className="my-1 border-white/10" />
+                </>
+              )}
               <button
                 onClick={handleLogout}
                 disabled={isLoggingOut}
@@ -120,7 +125,7 @@ export function MainHeader({ siteName }: MainHeaderProps) {
 
     return (
       <Link
-        href="/api/auth/discord?callbackUrl=/dashboard"
+        href={`/api/auth/discord?callbackUrl=${encodeURIComponent(signInCallback)}`}
         className="flex items-center justify-center w-[118px] h-[38px] bg-indigo-600 hover:bg-indigo-500 rounded-lg font-medium transition !text-white"
       >
         Sign In

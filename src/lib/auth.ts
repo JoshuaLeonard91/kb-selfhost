@@ -22,6 +22,7 @@ import {
   getLogoutCookieOptions,
 } from './security/session';
 import { SafeUser, sanitizeUserResponse } from './security/sanitize';
+import { checkOwnerSession } from './security/owner';
 
 /**
  * Check if any OAuth provider is configured
@@ -38,8 +39,13 @@ function isOAuthConfigured(): boolean {
  * Check if mock mode is enabled
  */
 function isMockMode(): boolean {
-  if (process.env.NODE_ENV === 'production' && !isOAuthConfigured()) {
-    console.error('[SECURITY] No OAuth provider configured in production! Authentication will fail.');
+  if (process.env.NODE_ENV === 'production') {
+    if (process.env.MOCK_AUTH === 'true') {
+      console.error('[SECURITY] MOCK_AUTH is not allowed in production. Authentication will fail.');
+    }
+    if (!isOAuthConfigured()) {
+      console.error('[SECURITY] No OAuth provider configured in production! Authentication will fail.');
+    }
     return false;
   }
   return process.env.MOCK_AUTH === 'true' || !isOAuthConfigured();
@@ -144,10 +150,13 @@ export async function getSafeUser(): Promise<SafeUser | null> {
   const session = await getSession();
   if (!session) return null;
 
+  const ownerCheck = await checkOwnerSession(session);
+
   return sanitizeUserResponse({
     displayName: session.displayName,
     avatarUrl: session.avatar || undefined,
     provider: session.provider,
+    isOwner: ownerCheck.allowed,
   });
 }
 

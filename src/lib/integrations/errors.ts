@@ -11,7 +11,7 @@ export function integrationErrorMessage(error: unknown, fallback: string): strin
     message.includes('AUTH_SECRET') ||
     message.includes('Decryption failed')
   ) {
-    return 'Server secret configuration is invalid. Check ENCRYPTION_KEY, SESSION_SECRET, and AUTH_SECRET in Vercel, then redeploy.';
+    return 'Server secret configuration is invalid. Check ENCRYPTION_KEY, SESSION_SECRET, and AUTH_SECRET in your .env file, then restart the app.';
   }
 
   if (
@@ -22,7 +22,7 @@ export function integrationErrorMessage(error: unknown, fallback: string): strin
     message.includes('Connection terminated') ||
     message.includes('connect ETIMEDOUT')
   ) {
-    return 'Database connection failed. Check DATABASE_URL and the DIRECT_* database URL variables in Vercel, then redeploy.';
+    return 'Database connection failed. Check that DATABASE_URL points to a writable SQLite file, then restart the app.';
   }
 
   if (
@@ -31,7 +31,7 @@ export function integrationErrorMessage(error: unknown, fallback: string): strin
     message.includes('does not exist') ||
     message.includes('no such table')
   ) {
-    return 'Database tables are missing. Set the Vercel build command to `npm run vercel-build` and redeploy so Prisma migrations run.';
+    return 'Database tables are missing. Run `npm run migrate`, then restart the app.';
   }
 
   if (code === 'P2002') {

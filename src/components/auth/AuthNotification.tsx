@@ -53,7 +53,7 @@ const ERROR_MESSAGES: Record<string, { title: string; message: string }> = {
   },
   ServerConfig: {
     title: 'Server Configuration Required',
-    message: 'OAuth is missing required production environment variables. Check the Vercel project settings and redeploy.',
+    message: 'OAuth is missing required production environment variables. Check your .env file and restart the app.',
   },
   DatabaseUnavailable: {
     title: 'Database Unavailable',

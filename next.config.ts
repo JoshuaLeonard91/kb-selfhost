@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 // conflict with the nonce-based policy.
 
 const nextConfig: NextConfig = {
-  // Produce a self-contained build for Docker
+  // Produce a self-contained build for process managers and simple server deploys.
   output: 'standalone',
   // Allow images from Hygraph CDN
   images: {

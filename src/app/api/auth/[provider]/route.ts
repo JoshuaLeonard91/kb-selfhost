@@ -4,7 +4,7 @@
  * GET /api/auth/:provider
  *
  * Initiates OAuth flow for any configured provider (discord, google, github).
- * Uses AUTH_URL (main domain) for OAuth callback, then redirects back to tenant subdomain.
+ * Uses AUTH_URL for the OAuth callback, then redirects back to the requested app path.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -31,6 +31,32 @@ function getServerConfigError(authBaseUrl: string): string | null {
   return null;
 }
 
+function getSafeRequestOrigin(request: NextRequest, authBaseUrl: string): string {
+  let appHostname = 'localhost';
+  try {
+    appHostname = new URL(authBaseUrl).hostname;
+  } catch {
+    return authBaseUrl;
+  }
+
+  const forwardedHost =
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    request.nextUrl.host;
+  const forwardedHostname = forwardedHost.split(':')[0];
+  const forwardedProto = request.headers.get('x-forwarded-proto');
+  const protocol =
+    forwardedProto === 'http' || forwardedProto === 'https'
+      ? forwardedProto
+      : request.nextUrl.protocol.replace(':', '') || 'https';
+
+  const isAllowedHost =
+    forwardedHostname === appHostname ||
+    (process.env.NODE_ENV !== 'production' && forwardedHostname === 'localhost');
+
+  return isAllowedHost ? `${protocol}://${forwardedHost}` : authBaseUrl;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ provider: string }> }
@@ -50,10 +76,7 @@ export async function GET(
   // AUTH_URL = main domain (registered in OAuth provider settings)
   const authBaseUrl = process.env.AUTH_URL || 'http://localhost:3000';
 
-  // Get the current origin (could be tenant subdomain)
-  const forwardedHost = request.headers.get('x-forwarded-host') || request.headers.get('host') || request.nextUrl.host;
-  const forwardedProto = request.headers.get('x-forwarded-proto') || 'https';
-  const currentOrigin = `${forwardedProto}://${forwardedHost}`;
+  const currentOrigin = getSafeRequestOrigin(request, authBaseUrl);
 
   const serverConfigError = getServerConfigError(authBaseUrl);
   if (serverConfigError) {

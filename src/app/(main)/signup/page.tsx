@@ -4,7 +4,7 @@
  * Signup Page
  *
  * Simple Discord login page for the main domain.
- * After login, users are redirected to the dashboard where they can:
+ * After login, owner users are redirected to the dashboard where they can:
  * - Choose a plan (if no subscription)
  * - Complete setup (if has subscription but no tenant)
  * - Access their portal (if fully set up)
@@ -29,7 +29,7 @@ export default function SignupPage() {
         const sessionRes = await fetch('/api/auth/session');
         const sessionData = await sessionRes.json();
         if (sessionData.authenticated) {
-          router.push('/dashboard');
+          router.push(sessionData.user?.isOwner ? '/dashboard' : '/support');
           return;
         }
       } catch {
@@ -42,7 +42,7 @@ export default function SignupPage() {
   }, [router]);
 
   const handleDiscordLogin = () => {
-    window.location.href = '/api/auth/discord?callbackUrl=/dashboard';
+    window.location.href = '/api/auth/discord?callbackUrl=/support';
   };
 
   if (isLoading) {
