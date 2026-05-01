@@ -387,3 +387,28 @@ export async function getLandingPageContentOrNull(): Promise<LandingPageContent 
   if (client) return client.getLandingPageContentOrNull();
   return null;
 }
+
+// ==========================================
+// PRICING
+// ==========================================
+
+import type { PricingPageContent } from '@/lib/hygraph';
+
+export async function getPricingPageContent(): Promise<PricingPageContent> {
+  const client = await getHygraphClient();
+  if (client) return client.getPricingPageContent();
+
+  return {
+    pageTitle: 'Simple, Transparent Pricing',
+    pageSubtitle: 'Choose the support level that fits your needs.',
+    faqTitle: 'Frequently Asked Questions',
+    faqs: [
+      { question: 'How do I get started?', answer: 'Pick the plan that fits your needs and submit a support request.' },
+      { question: 'Can I change plans later?', answer: 'Yes. Contact support and we can adjust your service tier.' },
+      { question: 'Do you offer custom work?', answer: 'Yes. Custom project scopes can be handled through a support request.' },
+    ],
+    ctaTitle: 'Ready to get started?',
+    ctaSubtitle: 'Tell us what you need and we will help you choose the right tier.',
+    footerNote: 'Plans and availability are managed in Hygraph.',
+  };
+}
