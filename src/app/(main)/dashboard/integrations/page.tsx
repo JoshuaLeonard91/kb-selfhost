@@ -7,7 +7,7 @@
  * Both are stored encrypted in the singleton AppSettings row.
  */
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, type ReactNode } from 'react';
 import { useDashboard } from '@/components/dashboard/DashboardContext';
 import { FloatingPanel } from '@/components/dashboard/FloatingPanel';
 
@@ -57,6 +57,25 @@ function SuccessBanner({ text }: { text: string }) {
     <div className="mb-6 p-4 bg-green-500/10 border border-green-500/20 rounded-lg">
       <p className="text-green-400 text-sm">{text}</p>
     </div>
+  );
+}
+
+function SetupGuide({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="mb-4 rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-3">
+      <summary className="cursor-pointer text-sm font-medium text-[var(--text-primary)]">
+        {title}
+      </summary>
+      <div className="mt-3 text-sm text-[var(--text-secondary)] leading-relaxed">
+        {children}
+      </div>
+    </details>
   );
 }
 
@@ -348,6 +367,16 @@ export default function IntegrationsPage() {
       {error && <ErrorBanner text={error} />}
       {success && <SuccessBanner text={success} />}
 
+      <SetupGuide title="Vercel database checklist">
+        <ul className="list-disc pl-5 space-y-1">
+          <li><code>DATABASE_URL</code> should be the pooled Prisma Postgres URL.</li>
+          <li>Keep the direct URL from Prisma as <code>DIRECT_DATABASE_URL</code>, <code>DIRECT_PRISMA_DATABASE_URL</code>, or <code>DIRECT_POSTGRES_URL</code>.</li>
+          <li>Use <code>npm run vercel-build</code> as the Vercel build command so migrations run before deploy.</li>
+          <li>After changing Vercel env vars, redeploy before saving secrets here.</li>
+          <li><code>ENCRYPTION_KEY</code> must be a stable 64-character hex string. Changing it makes stored secrets unreadable.</li>
+        </ul>
+      </SetupGuide>
+
       {/* ============ HYGRAPH ============ */}
       <FloatingPanel className="mb-4">
         <div className="flex items-start justify-between gap-4 mb-4">
@@ -377,6 +406,18 @@ export default function IntegrationsPage() {
             Currently sourced from <code>HYGRAPH_ENDPOINT</code> / <code>HYGRAPH_TOKEN</code> env vars. Saving here overrides those.
           </p>
         )}
+
+        <SetupGuide title="Hygraph setup guide">
+          <ol className="list-decimal pl-5 space-y-1">
+            <li>In Hygraph, open Project Settings, then API Access.</li>
+            <li>Copy the Content API endpoint for the environment you publish to, usually <code>master</code>.</li>
+            <li>If the API is private, create a Permanent Auth Token with read access to published content.</li>
+            <li>Save the endpoint and token here. The app will reveal a webhook secret once.</li>
+            <li>In Hygraph Webhooks, create a webhook pointed at the Webhook URL shown here.</li>
+            <li>Configure Hygraph webhook signing with the revealed secret. This app verifies the <code>gcms-signature</code> header.</li>
+            <li>Enable publish, unpublish, update, and delete events for the content models you want to refresh.</li>
+          </ol>
+        </SetupGuide>
 
         {hygraph?.configured && !hygraphOpen && (
           <div className="space-y-3">
@@ -516,6 +557,17 @@ export default function IntegrationsPage() {
             Currently sourced from <code>JIRA_*</code> env vars. Saving here overrides those.
           </p>
         )}
+
+        <SetupGuide title="Jira setup guide">
+          <ol className="list-decimal pl-5 space-y-1">
+            <li>Use an Atlassian account that has access to the target Jira Service Management project.</li>
+            <li>Create an API token from Atlassian account security settings.</li>
+            <li>Enter only the Jira site domain, for example <code>yourcompany.atlassian.net</code>.</li>
+            <li>Enter the Atlassian email and API token, then test the connection.</li>
+            <li>Pick the service desk and request type that should receive portal tickets.</li>
+            <li>If service desks do not load, confirm the Jira account can browse the service project and use Jira Service Management APIs.</li>
+          </ol>
+        </SetupGuide>
 
         {jira?.configured && !jiraOpen && (
           <div className="space-y-3">

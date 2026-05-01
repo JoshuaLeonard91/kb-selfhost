@@ -4,13 +4,29 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+const databaseUrl = process.env.DATABASE_URL || "";
+const isPostgresUrl = /^(postgres|postgresql|prisma\+postgres):\/\//.test(databaseUrl);
+const directDatabaseUrl =
+  process.env.DIRECT_URL ||
+  process.env.DIRECT_DATABASE_URL ||
+  process.env.DIRECT_PRISMA_DATABASE_URL ||
+  process.env.DIRECT_POSTGRES_URL ||
+  "";
+const schema = process.env.PRISMA_SCHEMA || (
+  isPostgresUrl ? "prisma/schema.postgres.prisma" : "prisma/schema.prisma"
+);
+const migrationsPath = isPostgresUrl ? "prisma/migrations-postgres" : "prisma/migrations";
+const cliDatabaseUrl = isPostgresUrl
+  ? (directDatabaseUrl || databaseUrl)
+  : (databaseUrl || "file:./dev.db");
+
 export default defineConfig({
-  schema: "prisma/schema.prisma",
+  schema,
   migrations: {
-    path: "prisma/migrations",
+    path: migrationsPath,
   },
   engine: "classic",
   datasource: {
-    url: process.env.DATABASE_URL || "file:./dev.db",
+    url: cliDatabaseUrl,
   },
 });

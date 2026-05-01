@@ -104,6 +104,63 @@ Jira Service Desk and Hygraph are both configured from `/dashboard/integrations`
 
 All dashboard-stored credentials are AES-256-GCM encrypted in SQLite before hitting disk.
 
+### Vercel / Prisma Postgres fallback
+
+The default deployment target is Docker with durable SQLite. Vercel serverless functions do not provide durable local storage, so use Prisma Postgres there if you need dashboard-saved settings to persist.
+
+Create a Prisma Postgres database, then set these Vercel environment variables:
+
+```ini
+DATABASE_URL=postgres://USER:PASSWORD@pooled.db.prisma.io:5432/postgres?sslmode=require
+DIRECT_DATABASE_URL=postgres://USER:PASSWORD@db.prisma.io:5432/postgres?sslmode=require
+```
+
+`DATABASE_URL` should be the pooled URL for runtime traffic. The direct URL is for Prisma CLI migrations. Prisma's Vercel integration may name it `DIRECT_DATABASE_URL`, `DIRECT_PRISMA_DATABASE_URL`, or `DIRECT_POSTGRES_URL`; the app checks those names, plus `DIRECT_URL`.
+
+Set the Vercel build command to:
+
+```bash
+npm run vercel-build
+```
+
+`prisma.config.ts` automatically uses `prisma/schema.prisma` for SQLite and `prisma/schema.postgres.prisma` plus `prisma/migrations-postgres` when `DATABASE_URL` starts with `postgres://`, `postgresql://`, or `prisma+postgres://`.
+
+If dashboard integration saves fail on Vercel, check these first:
+
+- Vercel build command is `npm run vercel-build`
+- The latest deployment happened after adding the database env vars
+- `DATABASE_URL` is assigned to Production and Preview
+- At least one direct URL variable is assigned to the deployment environment
+- `ENCRYPTION_KEY` is a 64-character hex string and has not changed since secrets were saved
+- `DISCORD_OWNER_ID` matches the Discord account currently signed in
+
+### Hygraph dashboard setup
+
+In Hygraph, use the Project Settings/API Access area:
+
+1. Copy the Content API endpoint for the environment/stage you publish to, usually `master`.
+2. If the API is private, create a Permanent Auth Token with read access to published content.
+3. In `/dashboard/integrations`, paste the endpoint and token, then save.
+4. The app reveals a webhook secret once. Keep that value open until you finish the next step.
+5. In Hygraph Webhooks, create a webhook pointing to `{NEXT_PUBLIC_APP_URL}/api/webhooks/hygraph`.
+6. Configure Hygraph to sign webhooks with the revealed secret. The app verifies the `gcms-signature` header.
+7. Enable the content events that should refresh the site, such as publish, unpublish, update, and delete.
+
+For Vercel, you can also bypass the dashboard and set `HYGRAPH_ENDPOINT`, `HYGRAPH_TOKEN`, and optionally `HYGRAPH_WEBHOOK_SECRET` as environment variables.
+
+### Jira dashboard setup
+
+Use a Jira account that can access the target Jira Service Management project:
+
+1. Create an Atlassian API token at `https://id.atlassian.com/manage-profile/security/api-tokens`.
+2. In `/dashboard/integrations`, enter the Jira site domain, for example `yourcompany.atlassian.net`.
+3. Enter the Atlassian account email and API token.
+4. Click Test connection.
+5. Pick the service desk and request type that should receive portal tickets.
+6. Save the integration.
+
+For Vercel, you can also use environment variables: `JIRA_DOMAIN`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_SERVICE_DESK_ID`, `JIRA_REQUEST_TYPE_ID`, and `JIRA_PROJECT_KEY`.
+
 ---
 
 ## 4. Run it

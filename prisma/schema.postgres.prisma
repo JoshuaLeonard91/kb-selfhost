@@ -1,0 +1,72 @@
+// Prisma schema for Vercel / Prisma Postgres deployments.
+// Keep this model set in sync with schema.prisma.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  displayName   String
+  avatarUrl     String?
+  email         String?
+  discordId     String?        @unique
+  oauthIdentity OAuthIdentity?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([discordId])
+}
+
+model OAuthIdentity {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider   String
+  providerId String
+  email      String?
+  username   String
+  avatar     String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([provider, providerId])
+  @@index([userId])
+}
+
+model AppSettings {
+  id String @id @default("default")
+
+  logoUrl      String?
+  faviconUrl   String?
+  primaryColor String?
+  theme        String? @default("dark")
+
+  articlesEnabled        Boolean @default(true)
+  servicesEnabled        Boolean @default(true)
+  ticketsEnabled         Boolean @default(true)
+  discordLoginEnabled    Boolean @default(true)
+  tipsEnabled            Boolean @default(false)
+  showServerIdField      Boolean @default(false)
+  showDiscordUserIdField Boolean @default(false)
+
+  hygraphEndpoint         String?
+  hygraphTokenEnc         String?
+  hygraphWebhookSecretEnc String?
+
+  jiraDomain        String?
+  jiraEmail         String?
+  jiraApiTokenEnc   String?
+  jiraServiceDeskId String?
+  jiraRequestTypeId String?
+  jiraProjectKey    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

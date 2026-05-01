@@ -13,6 +13,7 @@ import { randomBytes } from 'crypto';
 import { requireOwner, securityHeaders } from '@/lib/api/auth';
 import { prisma } from '@/lib/db/client';
 import { encryptToString } from '@/lib/security/crypto';
+import { integrationErrorMessage } from '@/lib/integrations/errors';
 
 const SINGLETON_ID = 'default';
 
@@ -53,7 +54,7 @@ export async function GET() {
   } catch (error) {
     console.error('[Hygraph Config] GET error:', error);
     return NextResponse.json(
-      { error: 'Failed to get configuration' },
+      { error: integrationErrorMessage(error, 'Failed to get configuration') },
       { status: 500, headers: securityHeaders }
     );
   }
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('[Hygraph Config] POST error:', error);
     return NextResponse.json(
-      { error: 'Failed to save configuration' },
+      { error: integrationErrorMessage(error, 'Failed to save configuration') },
       { status: 500, headers: securityHeaders }
     );
   }
@@ -158,7 +159,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     console.error('[Hygraph Config] PATCH error:', error);
     return NextResponse.json(
-      { error: 'Failed to regenerate secret' },
+      { error: integrationErrorMessage(error, 'Failed to regenerate secret') },
       { status: 500, headers: securityHeaders }
     );
   }
@@ -185,7 +186,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     console.error('[Hygraph Config] DELETE error:', error);
     return NextResponse.json(
-      { error: 'Failed to delete configuration' },
+      { error: integrationErrorMessage(error, 'Failed to delete configuration') },
       { status: 500, headers: securityHeaders }
     );
   }
