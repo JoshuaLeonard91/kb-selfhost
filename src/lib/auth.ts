@@ -71,13 +71,18 @@ async function getSessionFromCookie(): Promise<{
   if (needsRotation(sessionCookie.value)) {
     const newToken = rotateSession(sessionCookie.value);
     if (newToken) {
-      cookieStore.set(SESSION_COOKIE_CONFIG.name, newToken, {
-        httpOnly: SESSION_COOKIE_CONFIG.httpOnly,
-        secure: SESSION_COOKIE_CONFIG.secure,
-        sameSite: SESSION_COOKIE_CONFIG.sameSite,
-        path: SESSION_COOKIE_CONFIG.path,
-        maxAge: SESSION_COOKIE_CONFIG.maxAge,
-      });
+      try {
+        cookieStore.set(SESSION_COOKIE_CONFIG.name, newToken, {
+          httpOnly: SESSION_COOKIE_CONFIG.httpOnly,
+          secure: SESSION_COOKIE_CONFIG.secure,
+          sameSite: SESSION_COOKIE_CONFIG.sameSite,
+          path: SESSION_COOKIE_CONFIG.path,
+          maxAge: SESSION_COOKIE_CONFIG.maxAge,
+        });
+      } catch {
+        // Server Components can read cookies but cannot always mutate them.
+        // Rotation is opportunistic; auth decisions must not fail open or crash.
+      }
     }
   }
 

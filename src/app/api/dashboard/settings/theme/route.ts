@@ -6,13 +6,13 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth, requireOwner, securityHeaders } from '@/lib/api/auth';
+import { requireOwner, securityHeaders } from '@/lib/api/auth';
 import { getAppSettings, updateAppSettings } from '@/lib/tenant/resolver';
 import { isValidTheme } from '@/lib/themes';
 
 export async function GET() {
   try {
-    const auth = await requireAuth();
+    const auth = await requireOwner();
     if ('response' in auth) return auth.response;
 
     const settings = await getAppSettings();
