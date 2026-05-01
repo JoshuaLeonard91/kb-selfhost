@@ -17,6 +17,31 @@ import { prisma } from '@/lib/db/client';
 
 const STATE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 
+function getServerConfigError(authBaseUrl: string): string | null {
+  if (!authBaseUrl.startsWith('http://') && !authBaseUrl.startsWith('https://')) {
+    return 'AUTH_URL must be an absolute URL';
+  }
+  if (process.env.NODE_ENV !== 'production') return null;
+  if (!process.env.SESSION_SECRET) return 'SESSION_SECRET is required';
+  if (!process.env.AUTH_SECRET) return 'AUTH_SECRET is required';
+  if (!process.env.ENCRYPTION_KEY || process.env.ENCRYPTION_KEY.length !== 64) {
+    return 'ENCRYPTION_KEY must be a 64-character hex string';
+  }
+  return null;
+}
+
+function authErrorFromException(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  if (
+    message.includes('SESSION_SECRET') ||
+    message.includes('ENCRYPTION_KEY') ||
+    message.includes('AUTH_SECRET')
+  ) {
+    return 'ServerConfig';
+  }
+  return 'Configuration';
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ provider: string }> }
@@ -72,6 +97,12 @@ export async function GET(
 
   if (!code) {
     return NextResponse.redirect(`${tenantOrigin}/support/login?error=Configuration`);
+  }
+
+  const serverConfigError = getServerConfigError(authBaseUrl);
+  if (serverConfigError) {
+    console.error(`[OAuth Callback] Server configuration error: ${serverConfigError}`);
+    return NextResponse.redirect(`${tenantOrigin}/support/login?error=ServerConfig`);
   }
 
   // Verify state (CSRF protection)
@@ -182,65 +213,71 @@ export async function GET(
       }
     }
 
-    // Find or create User + OAuthIdentity
-    const existingIdentity = await prisma.oAuthIdentity.findUnique({
-      where: {
-        provider_providerId: {
-          provider: providerName,
-          providerId: extractedUser.providerId,
+    let userId = extractedUser.providerId;
+
+    try {
+      // Find or create User + OAuthIdentity. If the local DB is unavailable,
+      // continue with a provider-ID session so OAuth still works on read-only
+      // serverless hosts such as Vercel.
+      const existingIdentity = await prisma.oAuthIdentity.findUnique({
+        where: {
+          provider_providerId: {
+            provider: providerName,
+            providerId: extractedUser.providerId,
+          },
         },
-      },
-    });
+      });
 
-    let userId: string;
-
-    if (!existingIdentity) {
-      // Create new user + identity
-      const newUser = await prisma.user.create({
-        data: {
-          displayName: extractedUser.username,
-          avatarUrl: extractedUser.avatar,
-          email: extractedUser.email,
-          discordId: providerName === 'discord' ? extractedUser.providerId : null,
-          oauthIdentity: {
-            create: {
-              provider: providerName,
-              providerId: extractedUser.providerId,
+      if (!existingIdentity) {
+        const newUser = await prisma.user.create({
+          data: {
+            displayName: extractedUser.username,
+            avatarUrl: extractedUser.avatar,
+            email: extractedUser.email,
+            discordId: providerName === 'discord' ? extractedUser.providerId : null,
+            oauthIdentity: {
+              create: {
+                provider: providerName,
+                providerId: extractedUser.providerId,
+                username: extractedUser.username,
+                avatar: extractedUser.avatar,
+                email: extractedUser.email,
+              },
+            },
+          },
+        });
+        userId = newUser.id;
+      } else {
+        userId = existingIdentity.userId;
+        await prisma.$transaction([
+          prisma.oAuthIdentity.update({
+            where: { id: existingIdentity.id },
+            data: {
               username: extractedUser.username,
               avatar: extractedUser.avatar,
               email: extractedUser.email,
             },
-          },
-        },
-      });
-      userId = newUser.id;
-    } else {
-      userId = existingIdentity.userId;
-      // Update display info on login
-      await prisma.$transaction([
-        prisma.oAuthIdentity.update({
-          where: { id: existingIdentity.id },
-          data: {
-            username: extractedUser.username,
-            avatar: extractedUser.avatar,
-            email: extractedUser.email,
-          },
-        }),
-        prisma.user.update({
-          where: { id: userId },
-          data: {
-            displayName: extractedUser.username,
-            avatarUrl: extractedUser.avatar,
-          },
-        }),
-      ]);
+          }),
+          prisma.user.update({
+            where: { id: userId },
+            data: {
+              displayName: extractedUser.username,
+              avatarUrl: extractedUser.avatar,
+            },
+          }),
+        ]);
+      }
+    } catch (err) {
+      console.error(`[OAuth Callback] ${providerName} user persistence failed; continuing with provider session:`, err);
     }
 
-    // Create session token with User.id (not provider ID)
+    // Create session token. userId is the local User.id when persistence works,
+    // otherwise the verified provider ID is used as a serverless fallback.
     const sessionToken = createSessionToken({
       userId,
       provider: providerName as 'discord' | 'google' | 'github',
       data: {
+        providerId: extractedUser.providerId,
         displayName: extractedUser.username,
         avatar: extractedUser.avatar,
         email: extractedUser.email,
@@ -286,6 +323,6 @@ export async function GET(
       method: providerName,
       details: { error: 'callback_failed' },
     });
-    return NextResponse.redirect(`${tenantOrigin}/support/login?error=Configuration`);
+    return NextResponse.redirect(`${tenantOrigin}/support/login?error=${authErrorFromException(err)}`);
   }
 }

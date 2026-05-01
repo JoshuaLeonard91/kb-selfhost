@@ -84,12 +84,22 @@ export async function requireOwner(request?: NextRequest): Promise<TenantAuthRes
     return { session, tenant: OWNER_TENANT };
   }
 
+  if (session.provider === 'discord' && session.providerAccountId === ownerId) {
+    return { session, tenant: OWNER_TENANT };
+  }
+
   // Look up the user's Discord ID. Owner identity is the Discord snowflake,
   // not the internal User.id (which changes across deployments).
-  const user = await prisma.user.findUnique({
-    where: { id: session.id },
-    select: { discordId: true },
-  });
+  let user: { discordId: string | null } | null = null;
+  try {
+    user = await prisma.user.findUnique({
+      where: { id: session.id },
+      select: { discordId: true },
+    });
+  } catch (err) {
+    console.error('[Auth] Owner lookup failed:', err);
+    return { response: errorResponse('Owner lookup unavailable', 503) };
+  }
 
   if (!user?.discordId || user.discordId !== ownerId) {
     return { response: errorResponse('Forbidden', 403) };

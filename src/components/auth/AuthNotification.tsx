@@ -51,6 +51,14 @@ const ERROR_MESSAGES: Record<string, { title: string; message: string }> = {
     title: 'Provider Unavailable',
     message: 'This login method is not currently available. Please try a different provider.',
   },
+  ServerConfig: {
+    title: 'Server Configuration Required',
+    message: 'OAuth is missing required production environment variables. Check the Vercel project settings and redeploy.',
+  },
+  DatabaseUnavailable: {
+    title: 'Database Unavailable',
+    message: 'Login reached the server, but the app database is not writable or not initialized.',
+  },
   NoToken: {
     title: 'Login Interrupted',
     message: 'The login process was interrupted. Please try signing in again.',

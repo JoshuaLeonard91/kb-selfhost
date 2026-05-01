@@ -46,7 +46,7 @@ export interface ParsedSession {
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
 const TOKEN_VERSION = 'v1';
 const HANDOFF_TOKEN_VERSION = 'h1';
-const HANDOFF_EXPIRY_MS = 5 * 1000; // 5 seconds - very short lived
+const HANDOFF_EXPIRY_MS = 30 * 1000; // 30 seconds - short lived, but tolerant of serverless cold starts
 
 // ============================================
 // SESSION DENY-LIST — In-memory revocation

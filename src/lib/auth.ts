@@ -114,6 +114,7 @@ export async function getSession(): Promise<SessionUser | null> {
     return {
       id: session.userId,
       provider: 'mock',
+      providerAccountId: undefined,
       displayName: (session.data.displayName as string) || 'DemoUser',
       avatar: (session.data.avatar as string) || null,
       email: null,
@@ -124,6 +125,7 @@ export async function getSession(): Promise<SessionUser | null> {
   return {
     id: session.userId,
     provider: session.provider,
+    providerAccountId: (session.data.providerId as string) || undefined,
     displayName: (session.data.displayName as string) || 'User',
     avatar: (session.data.avatar as string) || null,
     email: (session.data.email as string) || null,

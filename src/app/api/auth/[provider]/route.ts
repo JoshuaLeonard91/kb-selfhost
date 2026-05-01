@@ -18,6 +18,19 @@ function generateState(): string {
   return `${random}.${timestamp}`;
 }
 
+function getServerConfigError(authBaseUrl: string): string | null {
+  if (!authBaseUrl.startsWith('http://') && !authBaseUrl.startsWith('https://')) {
+    return 'AUTH_URL must be an absolute URL';
+  }
+  if (process.env.NODE_ENV !== 'production') return null;
+  if (!process.env.SESSION_SECRET) return 'SESSION_SECRET is required';
+  if (!process.env.AUTH_SECRET) return 'AUTH_SECRET is required';
+  if (!process.env.ENCRYPTION_KEY || process.env.ENCRYPTION_KEY.length !== 64) {
+    return 'ENCRYPTION_KEY must be a 64-character hex string';
+  }
+  return null;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ provider: string }> }
@@ -41,6 +54,12 @@ export async function GET(
   const forwardedHost = request.headers.get('x-forwarded-host') || request.headers.get('host') || request.nextUrl.host;
   const forwardedProto = request.headers.get('x-forwarded-proto') || 'https';
   const currentOrigin = `${forwardedProto}://${forwardedHost}`;
+
+  const serverConfigError = getServerConfigError(authBaseUrl);
+  if (serverConfigError) {
+    console.error(`[OAuth Redirect] Server configuration error: ${serverConfigError}`);
+    return NextResponse.redirect(new URL('/support/login?error=ServerConfig', currentOrigin));
+  }
 
   // Generate state for CSRF protection
   const state = generateState();

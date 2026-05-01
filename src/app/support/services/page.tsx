@@ -74,17 +74,17 @@ export default async function ServicesPage() {
       </section>
 
       <section className="relative z-10 mx-auto -mt-8 max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-        <div className="mb-8">
+        <div className="mx-auto mb-8 max-w-3xl text-center">
           <h2 className="text-2xl font-bold text-[var(--text-primary)]">
             {pageContent.servicesTitle}
           </h2>
-          <p className="mt-2 max-w-2xl text-[var(--text-secondary)]">
+          <p className="mx-auto mt-2 max-w-2xl text-[var(--text-secondary)]">
             {pageContent.servicesSubtitle}
           </p>
         </div>
 
         {services.length > 0 ? (
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="flex flex-wrap justify-center gap-6">
             {services.map((service) => {
               const ServiceIcon = getIconSSR(service.icon);
               const actionHref = service.buttonUrl || `/support/ticket?service=${encodeURIComponent(service.slug)}`;
@@ -92,7 +92,7 @@ export default async function ServicesPage() {
               return (
                 <article
                   key={service.id}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-6 transition-all hover:border-[var(--accent-primary)]/40 hover:shadow-[var(--shadow-glow)]"
+                  className="w-full max-w-[420px] rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-6 transition-all hover:border-[var(--accent-primary)]/40 hover:shadow-[var(--shadow-glow)] md:w-[calc(50%_-_0.75rem)] xl:w-[calc(33.333%_-_1rem)]"
                 >
                   <div className="mb-5 flex items-start justify-between gap-4">
                     <div
@@ -163,19 +163,19 @@ export default async function ServicesPage() {
       {serviceTiers.length > 0 && (
         <section className="border-y border-[var(--border-primary)] bg-[var(--bg-secondary)]/45 px-4 py-16 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl">
-            <div className="mb-8">
+            <div className="mx-auto mb-8 max-w-3xl text-center">
               <h2 className="text-2xl font-bold text-[var(--text-primary)]">
                 {pageContent.slaTitle}
               </h2>
-              <p className="mt-2 max-w-2xl text-[var(--text-secondary)]">
+              <p className="mx-auto mt-2 max-w-2xl text-[var(--text-secondary)]">
                 {pageContent.slaSubtitle}
               </p>
             </div>
-            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            <div className="flex flex-wrap justify-center gap-6">
               {serviceTiers.map((tier) => (
                 <article
                   key={tier.id}
-                  className={`rounded-xl border p-6 ${
+                  className={`w-full max-w-[340px] rounded-xl border p-6 md:w-[calc(50%_-_0.75rem)] xl:w-[calc(25%_-_1.125rem)] ${
                     tier.highlighted
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
                       : 'border-[var(--border-primary)] bg-[var(--bg-secondary)]'
@@ -216,11 +216,11 @@ export default async function ServicesPage() {
       {(slaHighlights.length > 0 || helpfulResources.length > 0 || testimonials.length > 0) && (
         <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           {slaHighlights.length > 0 && (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="flex flex-wrap justify-center gap-4">
               {slaHighlights.map((highlight) => {
                 const HighlightIcon = getIconSSR(highlight.icon);
                 return (
-                  <div key={highlight.id} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-5">
+                  <div key={highlight.id} className="w-full max-w-[300px] rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-5 md:w-[calc(50%_-_0.5rem)] lg:w-[calc(25%_-_0.75rem)]">
                     {highlight.statValue ? (
                       <p className="text-3xl font-bold text-[var(--accent-primary)]">{highlight.statValue}</p>
                     ) : (
@@ -235,9 +235,9 @@ export default async function ServicesPage() {
           )}
 
           {testimonials.length > 0 && (
-            <div className="mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            <div className="mt-12 flex flex-wrap justify-center gap-6">
               {testimonials.slice(0, 3).map((testimonial) => (
-                <blockquote key={testimonial.id} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-6">
+                <blockquote key={testimonial.id} className="w-full max-w-[380px] rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-6 md:w-[calc(50%_-_0.75rem)] xl:w-[calc(33.333%_-_1rem)]">
                   <p className="text-[var(--text-secondary)]">&quot;{testimonial.quote}&quot;</p>
                   <footer className="mt-4 font-semibold text-[var(--text-primary)]">{testimonial.name}</footer>
                 </blockquote>
@@ -247,16 +247,16 @@ export default async function ServicesPage() {
 
           {helpfulResources.length > 0 && (
             <div className="mt-12">
-              <h2 className="text-2xl font-bold text-[var(--text-primary)]">{pageContent.resourcesTitle}</h2>
-              <p className="mt-2 text-[var(--text-secondary)]">{pageContent.resourcesSubtitle}</p>
-              <div className="mt-6 grid gap-4 md:grid-cols-3">
+              <h2 className="text-center text-2xl font-bold text-[var(--text-primary)]">{pageContent.resourcesTitle}</h2>
+              <p className="mt-2 text-center text-[var(--text-secondary)]">{pageContent.resourcesSubtitle}</p>
+              <div className="mt-6 flex flex-wrap justify-center gap-4">
                 {helpfulResources.map((resource) => {
                   const ResourceIcon = getIconSSR(resource.icon);
                   return (
                     <ActionLink
                       key={resource.id}
                       href={resource.url}
-                      className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-5 transition hover:border-[var(--accent-primary)]/40"
+                      className="w-full max-w-[380px] rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-5 transition hover:border-[var(--accent-primary)]/40 md:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)]"
                     >
                       <ResourceIcon size={24} weight="duotone" className="mb-3 text-[var(--accent-primary)]" />
                       <h3 className="font-semibold text-[var(--text-primary)]">{resource.title}</h3>

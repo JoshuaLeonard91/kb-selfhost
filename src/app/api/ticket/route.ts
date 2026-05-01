@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
       description: descValidation.sanitized || description,
       priority,
       labels,
-      discordUserId: user.id,
+      discordUserId: user.providerAccountId || user.id,
       discordUsername: user.displayName,
       discordServerId: sanitizedServerId,
       });

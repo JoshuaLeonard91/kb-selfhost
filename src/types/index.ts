@@ -29,8 +29,9 @@ export interface ArticleCategory {
 
 // Authenticated user (returned by getSession — server-side only)
 export interface SessionUser {
-  id: string;           // Internal User.id (cuid)
+  id: string;           // Internal User.id (cuid), or provider ID if DB fallback is used
   provider: string;     // 'discord' | 'google' | 'github' | 'mock'
+  providerAccountId?: string; // OAuth provider user ID, e.g. Discord snowflake
   displayName: string;
   avatar: string | null;
   email: string | null;
