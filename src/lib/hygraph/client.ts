@@ -380,6 +380,8 @@ export class HygraphClient {
   private _schemaSupportsColor: boolean | null = null;
   private _availableQueryFields: Set<string> | null = null;
   private _availableQueryFieldsTimestamp = 0;
+  private _siteSettingsFields: Set<string> | null = null;
+  private _siteSettingsFieldsTimestamp = 0;
   private cacheTag: string; // 'main' or 'tenant:{slug}' for cache isolation
 
   // In-memory cache durations (L1 cache, fast dedup within process)
@@ -520,7 +522,7 @@ export class HygraphClient {
         // Check if this is a "field not defined" error (model doesn't exist in CMS)
         if (errorText.includes('is not defined in')) {
           // Extract the field name from error for debugging
-          const match = errorText.match(/"([^"]+)" is not defined/);
+          const match = errorText.match(/["']([^"']+)["'] is not defined/);
           console.error(`[Hygraph] ${queryName}: Missing field: ${match?.[1] || 'unknown'}`);
         }
         return null;
@@ -589,6 +591,55 @@ export class HygraphClient {
 
     console.log(`[Hygraph] Schema introspection: ${fields.size} root query fields available`);
     return fields;
+  }
+
+  /**
+   * Discover fields available on SiteSettings so optional fields can be queried
+   * only when the connected Hygraph project actually has them.
+   */
+  private async getSiteSettingsFields(): Promise<Set<string>> {
+    if (this._siteSettingsFields && Date.now() - this._siteSettingsFieldsTimestamp < 30 * 60 * 1000) {
+      return this._siteSettingsFields;
+    }
+
+    const data = await this.query<{
+      __type: { fields: { name: string }[] } | null;
+    }>(`
+      query IntrospectSiteSettingsFields {
+        __type(name: "SiteSettings") {
+          fields { name }
+        }
+      }
+    `, undefined, HygraphClient.CACHE_TTL.LONG);
+
+    if (!data?.__type?.fields) {
+      return new Set();
+    }
+
+    const fields = new Set(data.__type.fields.map((f) => f.name));
+
+    this._siteSettingsFields = fields;
+    this._siteSettingsFieldsTimestamp = Date.now();
+
+    console.log(`[Hygraph] SiteSettings introspection: ${fields.size} fields available`);
+    return fields;
+  }
+
+  private async getSiteLogoUrl(): Promise<string | undefined> {
+    const fields = await this.getSiteSettingsFields();
+    if (!fields.has('logoIcon')) return undefined;
+
+    const logoData = await this.query<{
+      siteSettingsEntries: Array<{ logoIcon?: { url: string } }>;
+    }>(`
+      query GetSiteLogo {
+        siteSettingsEntries(first: 1) {
+          logoIcon { url }
+        }
+      }
+    `, undefined, HygraphClient.CACHE_TTL.LONG);
+
+    return logoData?.siteSettingsEntries?.[0]?.logoIcon?.url;
   }
 
   /**
@@ -1701,23 +1752,7 @@ export class HygraphClient {
       }
     `, undefined, HygraphClient.CACHE_TTL.LONG);
 
-    // Try to fetch logoIcon separately (optional - won't break if it fails)
-    // Use LONG TTL - logo rarely changes
-    let logoIconUrl: string | undefined;
-    try {
-      const logoData = await this.query<{
-        siteSettingsEntries: Array<{ logoIcon?: { url: string } }>;
-      }>(`
-        query GetSiteLogo {
-          siteSettingsEntries(first: 1) {
-            logoIcon { url }
-          }
-        }
-      `, undefined, HygraphClient.CACHE_TTL.LONG);
-      logoIconUrl = logoData?.siteSettingsEntries?.[0]?.logoIcon?.url;
-    } catch {
-      // Ignore logoIcon errors - use default icon
-    }
+    const logoIconUrl = await this.getSiteLogoUrl();
 
     // Settings with defaults
     const s = data?.siteSettingsEntries?.[0];
@@ -1807,23 +1842,7 @@ export class HygraphClient {
       }
     `, undefined, HygraphClient.CACHE_TTL.LONG);
 
-    // Try to fetch logoIcon separately (optional - won't break if it fails)
-    // Use LONG TTL - logo rarely changes
-    let logoIconUrl: string | undefined;
-    try {
-      const logoData = await this.query<{
-        siteSettingsEntries: Array<{ logoIcon?: { url: string } }>;
-      }>(`
-        query GetSiteLogo {
-          siteSettingsEntries(first: 1) {
-            logoIcon { url }
-          }
-        }
-      `, undefined, HygraphClient.CACHE_TTL.LONG);
-      logoIconUrl = logoData?.siteSettingsEntries?.[0]?.logoIcon?.url;
-    } catch {
-      // Ignore logoIcon errors - use default icon
-    }
+    const logoIconUrl = await this.getSiteLogoUrl();
 
     // Settings with defaults
     const s = data?.siteSettingsEntries?.[0];
@@ -1874,9 +1893,14 @@ export class HygraphClient {
     // Core fields always queried (siteSettings + navigation)
     const queryParts: string[] = [];
 
+    const siteSettingsFields = available.has('siteSettingsEntries')
+      ? await this.getSiteSettingsFields()
+      : new Set<string>();
+    const logoIconSelection = siteSettingsFields.has('logoIcon') ? 'logoIcon { url }' : '';
+
     if (available.has('siteSettingsEntries')) {
       queryParts.push(`siteSettingsEntries(first: 1) {
-        siteName subtitle logoIcon { url }
+        siteName subtitle ${logoIconSelection}
       }`);
     }
     if (available.has('navigationLinks')) {
